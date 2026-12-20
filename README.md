@@ -1,2 +1,132 @@
 # cert-sim
-Multi-track, bilingual (ES/EN) certification exam simulator backed by verified official docs on Cloudflare Workers — launching with Terraform Associate (004).
+
+**Multi-track, bilingual (`ES / EN`), official-docs-backed certification exam simulator** running on **Cloudflare Workers** (Static Assets + Hono) with **100% in-memory execution** and strict **Zero-PII** architecture.
+
+Launching with **HashiCorp Certified: Terraform Associate (004)** aligned to **Terraform 1.12**.
+
+---
+
+## Pure Exam Simulator Philosophy
+
+`cert-sim` is strictly an **exam simulator**—not a blog, course portal, or study wiki:
+
+- **Exam-style questions only:** `single-choice`, `multiple-select`, and `true-false` items with valid HCL snippets where applicable.
+- **Official Docs Only (Anti-Hallucination):** Zero exam dumps, zero invented facts, and zero invented URLs. Every question and domain objective is validated against a track-level HTTPS allowlist (`allowedDocPrefixes`) and links directly to the primary official documentation page.
+- **English-First Editorial Discipline:** Because the official Terraform Associate (004) exam is delivered in English (`officialExamLanguage: "en"`), every question, option, verified fact, and explanation is authored first in natural technical English and translated into Spanish without over-translating canonical technical terms (`state`, `backend`, `provider`, `workspace`, `drift`, `lifecycle`, `ephemeral`, `write-only`, HCL blocks, CLI commands).
+- **Contextual Per-Question Official Language Toggle:** When browsing in Spanish on an English-language exam, each question card provides a compact **“Ver en inglés” ↔ “Ver en español”** toggle that switches only that question without changing the global UI locale or losing current selections.
+
+---
+
+## Architecture
+
+```text
+cert-sim/
+├── src/
+│   ├── shared/
+│   │   ├── trackSchema.ts        # Multi-track Zod contract + anti-hallucination gates
+│   │   └── udemyCsv.ts           # Zero-dependency Udemy Practice Test CSV exporter (CWE-1236 safe)
+│   ├── tracks/
+│   │   ├── registry.ts           # Modular track registry (auto-selector UI at >= 2 tracks)
+│   │   └── terraform-004/
+│   │       ├── blueprint.ts      # 8 official Terraform Associate (004) domains & URLs
+│   │       ├── seedQuestions.ts  # 16 verified original questions (2 per domain, accessTier: "free")
+│   │       └── index.ts
+│   ├── engine/
+│   │   └── grading.ts            # Pure deterministic grading & live score summary
+│   ├── i18n/
+│   │   ├── messages.ts           # Strictly typed ES/EN dictionary (compile-time parity)
+│   │   ├── index.ts              # Defensive localStorage ("cert-sim-lang") + navigator detection
+│   │   └── I18nContext.tsx
+│   ├── components/               # SuiteHeader, ExamBanner, SimulatorView, CoverageView, SuiteFooter
+│   ├── worker/
+│   │   ├── index.ts              # 100% in-memory Hono Worker (/api/health, zero outbound fetch)
+│   │   └── middleware/
+│   │       └── securityHeaders.ts
+│   ├── App.tsx
+│   ├── main.tsx
+│   └── index.css                 # Suite Contract dark-first CSS tokens + light @media print
+├── scripts/
+│   ├── verify-bank.mjs           # Schema, prefix allowlist, objectiveId, EN/ES parity & coverage gate
+│   ├── verify-doc-links.mjs      # Native Node fetch HTTP 200 OK verifier for all officialDocUrl entries
+│   └── export-udemy-csv.mjs      # CLI exporter to Udemy bulk-upload Practice Test CSV
+├── public/
+│   ├── _headers                  # Strict CSP, HSTS, nosniff, DENY, no-referrer, Permissions-Policy
+│   └── favicon.svg
+└── tests/                        # Vitest contract, i18n, grading, CSV/CWE-1236, and Worker tests
+```
+
+---
+
+## Local Development & Verification
+
+Requires **Node.js 22+**.
+
+```bash
+npm install
+npm run dev
+```
+
+### Automated Quality & Integrity Gates
+
+```bash
+npm run typecheck         # Strict TypeScript across app, worker, and node tsconfigs
+npm run verify:bank       # Zod schema + allowedDocPrefixes + objectiveId + EN/ES parity + coverage
+npm run verify:links      # HTTP 200 OK audit across every officialDocUrl
+npm test                  # Vitest unit & contract test suite
+npm run build             # Vite production bundle + Cloudflare Worker build
+npm audit --audit-level=high
+npx wrangler deploy --dry-run
+```
+
+---
+
+## Exporting to Udemy Practice Tests CSV
+
+Export any registered track in `en` or `es` using Udemy's 17-column bulk-upload format (`Question`, `Question Type`, `Answer Option 1..6`, `Explanation 1..6`, `Correct Response`, `Overall Explanation`, `Domain`) with built-in **CWE-1236** formula-injection neutralization:
+
+```bash
+# Print English CSV to stdout
+npm run export:udemy -- terraform-004 en
+
+# Write Spanish CSV to a file
+npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terraform-004-es.csv
+```
+
+---
+
+## Adding a New Certification Track
+
+1. Create `src/tracks/<track-slug>/blueprint.ts`, `seedQuestions.ts`, and `index.ts` implementing `CertificationTrack` (`src/shared/trackSchema.ts`).
+2. Declare a strict HTTPS `allowedDocPrefixes` allowlist for that vendor's official documentation.
+3. Set `officialExamLanguage` (`"en"` or `"es"`) and tag each question with `accessTier` (`"free"` or `"pro"`).
+4. Register the track in `src/tracks/registry.ts`. Once 2 or more tracks are registered, the UI automatically renders the track selector in the exam banner.
+5. Run `npm run verify:bank`, `npm run verify:links`, and `npm test` to verify 100% schema, domain coverage, and live HTTP `200 OK` link compliance.
+
+---
+
+## Threat Model & Security Posture
+
+| Control | Implementation |
+| --- | --- |
+| **Zero Outbound HTTP in Runtime** | The Cloudflare Worker (`src/worker/`) performs zero `fetch()` calls. `connect-src 'self'` is enforced in `public/_headers`. |
+| **Zero-PII** | No user accounts, cookies, IP logging, `User-Agent` logging, or analytics in Phase 1. The only browser storage key is `cert-sim-lang` (`'es' \| 'en'`). |
+| **Zero Speculative Bindings** | `wrangler.jsonc` declares no D1/KV/R2/Turnstile bindings and keeps `"previews": {}` empty. |
+| **Strict Security Headers** | `public/_headers` and `securityHeadersMiddleware` enforce strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and restrictive `Permissions-Policy`. |
+| **XSS & Formula Injection Defense** | Zero `dangerouslySetInnerHTML`, zero `any`/`@ts-ignore`/`@ts-expect-error`, and strict CWE-1236 CSV neutralization for cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` (even after leading spaces/control chars). |
+
+---
+
+## Roadmap (Phases 1–4)
+
+- **Phase 1 (`v0.1.0` — Current):** Multi-track anti-hallucination schema, Terraform Associate (004) on Terraform 1.12 (8 domains, 16 verified free questions), bilingual `ES / EN` + per-question official language toggle, Exam Coverage view, Udemy CSV exporter, and Cloudflare Workers deployment baseline.
+- **Phase 2 (`v0.2.0`):** Timed Exam Mode (60 min countdown), mark-for-review workflow, per-domain score diagnostics, printable exam summary, and expanded verified question bank.
+- **Phase 3 (`v0.3.0`):** Additional certification tracks (e.g., Kubernetes / Cloud / Security) leveraging the multi-track registry and automated link verification CI.
+- **Phase 4 (`v1.0.0`):** Optional `pro` tier unlock flow utilizing the existing `accessTier: 'free' | 'pro'` schema contract while preserving Zero-PII practice mode.
+
+---
+
+## Disclaimer
+
+`cert-sim` is an independent practice simulator and is not affiliated with, endorsed by, or sponsored by HashiCorp or any other certification vendor.
+
+Part of the Cloudflare Workers engineering tools suite alongside [header-lens](https://header-lens.caceresmynor.workers.dev) and [ci-lens](https://ci-lens.caceresmynor.workers.dev).
