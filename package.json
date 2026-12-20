@@ -1,6 +1,6 @@
 {
   "name": "cert-sim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Multi-track, bilingual (ES/EN) certification exam simulator backed by verified official docs on Cloudflare Workers — launching with Terraform Associate (004).",
