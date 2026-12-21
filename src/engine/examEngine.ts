@@ -1,18 +1,32 @@
-import type {
-  CertificationTrack,
-  ExamQuestion,
+import {
+  EXAM_SETS,
+  type CertificationTrack,
+  type ExamQuestion,
+  type ExamSetNumber,
 } from "../shared/trackSchema.ts";
 import { gradeQuestion, type QuestionGradeResult } from "./grading.ts";
 
 export { gradeQuestion, type QuestionGradeResult };
 
+export type ExamSetSelection = ExamSetNumber | "random";
+export type PracticeOrderMode = "random" | "sequential";
+
+export const DEFAULT_EXAM_QUESTION_LIMIT = 60;
+
+export interface AvailableExamOption {
+  readonly id: ExamSetSelection;
+  readonly questionCount: number;
+}
+
 export interface CreateExamSessionOptions {
+  readonly examSet?: ExamSetSelection;
   readonly shuffle?: boolean;
   readonly random?: () => number;
 }
 
 export interface ExamSession {
   readonly trackId: string;
+  readonly examSet: ExamSetSelection;
   readonly questions: readonly ExamQuestion[];
   readonly durationSeconds: number;
   readonly passingScorePercent: number;
@@ -79,18 +93,88 @@ export function shuffleQuestions<T>(
   return copy;
 }
 
+function deduplicateQuestions(
+  questions: readonly ExamQuestion[],
+): readonly ExamQuestion[] {
+  const seenIds = new Set<string>();
+  const unique: ExamQuestion[] = [];
+  for (const question of questions) {
+    if (!seenIds.has(question.id)) {
+      seenIds.add(question.id);
+      unique.push(question);
+    }
+  }
+  return unique;
+}
+
+export function getAvailableExamSets(
+  track: CertificationTrack,
+): readonly AvailableExamOption[] {
+  const uniqueQuestions = deduplicateQuestions(track.questions);
+  const options: AvailableExamOption[] = [];
+
+  for (const examSet of EXAM_SETS) {
+    const count = uniqueQuestions.filter((q) => q.examSet === examSet).length;
+    if (count > 0) {
+      options.push({ id: examSet, questionCount: count });
+    }
+  }
+
+  if (uniqueQuestions.length > DEFAULT_EXAM_QUESTION_LIMIT) {
+    options.push({
+      id: "random",
+      questionCount: DEFAULT_EXAM_QUESTION_LIMIT,
+    });
+  }
+
+  return options;
+}
+
+export function buildPracticeQuestionOrder(
+  questions: readonly ExamQuestion[],
+  mode: PracticeOrderMode,
+  random: () => number = Math.random,
+): readonly string[] {
+  const unique = deduplicateQuestions(questions);
+  const ordered =
+    mode === "random" ? shuffleQuestions(unique, random) : unique;
+  return ordered.map((q) => q.id);
+}
+
 export function createExamSession(
   track: CertificationTrack,
   options: CreateExamSessionOptions = {},
 ): ExamSession {
-  const shouldShuffle = options.shuffle ?? true;
-  const questions = shouldShuffle
-    ? shuffleQuestions(track.questions, options.random)
-    : [...track.questions];
+  const uniqueQuestions = deduplicateQuestions(track.questions);
+  const available = getAvailableExamSets(track);
+  const defaultExamSet: ExamSetSelection = available[0]?.id ?? 1;
+  const requestedExamSet: ExamSetSelection = options.examSet ?? defaultExamSet;
+
+  let selectedQuestions: readonly ExamQuestion[];
+  let shouldShuffle: boolean;
+
+  if (requestedExamSet === "random") {
+    shouldShuffle = true;
+    const limit = Math.min(DEFAULT_EXAM_QUESTION_LIMIT, uniqueQuestions.length);
+    selectedQuestions = shuffleQuestions(uniqueQuestions, options.random).slice(
+      0,
+      limit,
+    );
+  } else {
+    shouldShuffle = options.shuffle ?? true;
+    const setPool = uniqueQuestions.filter(
+      (q) => q.examSet === requestedExamSet,
+    );
+    const pool = setPool.length > 0 ? setPool : uniqueQuestions;
+    selectedQuestions = shouldShuffle
+      ? shuffleQuestions(pool, options.random)
+      : [...pool];
+  }
 
   return {
     trackId: track.id,
-    questions,
+    examSet: requestedExamSet,
+    questions: selectedQuestions,
     durationSeconds: track.examDurationMinutes * 60,
     passingScorePercent: track.passingScorePercent,
     shuffled: shouldShuffle,

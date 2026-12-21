@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_5_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D5-001",
+    examSet: 1,
     domainId: "terraform-modules",
     objectiveId: "5b",
     type: "single-choice",
@@ -59,6 +60,7 @@ export const DOMAIN_5_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D5-002",
+    examSet: 1,
     domainId: "terraform-modules",
     objectiveId: "5d",
     type: "true-false",
@@ -98,6 +100,7 @@ export const DOMAIN_5_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D5-003",
+    examSet: 1,
     domainId: "terraform-modules",
     objectiveId: "5a",
     type: "multiple-select",
@@ -150,6 +153,7 @@ export const DOMAIN_5_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D5-004",
+    examSet: 1,
     domainId: "terraform-modules",
     objectiveId: "5c",
     type: "single-choice",
@@ -203,6 +207,7 @@ export const DOMAIN_5_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D5-005",
+    examSet: 1,
     domainId: "terraform-modules",
     objectiveId: "5d",
     type: "single-choice",
@@ -260,6 +265,106 @@ module "compute" {
     explanation: {
       en: "Option A is correct: flat module composition passes outputs from one child module (`module.network.vpc_id`) as inputs to another (`module.compute`), creating a clean implicit dependency without deep nesting. Option B is incorrect because HashiCorp strongly advises against declaring `provider` blocks inside reusable child modules. Option C is an anti-pattern that makes modules rigid and hard to reuse. Option D is incorrect because configurations should never parse raw `terraform.tfstate` files with `file()`.",
       es: "La opción A es correcta: la composición plana de módulos pasa outputs de un módulo hijo (`module.network.vpc_id`) como entradas de otro (`module.compute`), creando una dependencia implícita limpia sin anidamiento profundo. La opción B es incorrecta porque HashiCorp desaconseja declarar bloques `provider` dentro de módulos hijo reutilizables. La opción C es un antipatrón que vuelve rígidos y difíciles de reutilizar los módulos. La opción D es incorrecta porque nunca se debe leer `terraform.tfstate` directamente con `file()`.",
+    },
+  },
+  {
+    id: "TF004-D5-006",
+    examSet: 1,
+    domainId: "terraform-modules",
+    objectiveId: "5b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/language/modules/develop/providers",
+    officialDocTitle: "Providers Within Modules",
+    verifiedFact: {
+      en: "Child modules inherit only default (unaliased) provider configurations automatically; to pass an aliased provider to a child module, the parent uses the providers meta-argument in the module block and the child declares configuration_aliases in required_providers.",
+      es: "Los módulos hijo heredan automáticamente solo las configuraciones de provider por defecto (sin alias); para pasar un provider con alias a un módulo hijo, el padre usa el meta-argumento providers en el bloque module y el hijo declara configuration_aliases en required_providers.",
+    },
+    prompt: {
+      en: "Your root module defines an aliased provider `aws.dr` for a disaster-recovery region. How should you pass `aws.dr` into a reusable child module `module \"replica\"`?",
+      es: "Tu módulo raíz define un provider con alias `aws.dr` para una región de recuperación ante desastres. ¿Cómo debes pasar `aws.dr` a un módulo hijo reutilizable `module \"replica\"`?",
+    },
+    codeSnippet: `module "replica" {
+  source = "./modules/s3-replica"
+
+  providers = {
+    aws = aws.dr
+  }
+}`,
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Pass the aliased provider explicitly through the `providers` meta-argument in the `module` block (as shown above).",
+          es: "Pasar explícitamente el provider con alias mediante el meta-argumento `providers` en el bloque `module` (como se muestra arriba).",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Do nothing, because child modules automatically inherit all aliased provider configurations from the root module.",
+          es: "No hacer nada, porque los módulos hijo heredan automáticamente todas las configuraciones de providers con alias del módulo raíz.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Pass `provider_alias = \"aws.dr\"` as a normal string input variable to the child module.",
+          es: "Pasar `provider_alias = \"aws.dr\"` como una variable de entrada de tipo string al módulo hijo.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Duplicate the `backend` block inside the child module directory.",
+          es: "Duplicar el bloque `backend` dentro del directorio del módulo hijo.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: aliased providers are never inherited implicitly by child modules; the calling module must map them using the `providers = { ... }` meta-argument (and if a child module needs multiple configurations of the same provider, it declares `configuration_aliases`). Option B is incorrect because only default (unaliased) providers are inherited automatically. Option C is incorrect because provider configurations cannot be passed as string input variables. Option D is incorrect because `backend` blocks are only allowed in the root module.",
+      es: "La opción A es correcta: los providers con alias nunca se heredan implícitamente en módulos hijo; el módulo llamador debe mapearlos mediante el meta-argumento `providers = { ... }` (y si el módulo hijo necesita varias configuraciones del mismo provider, declara `configuration_aliases`). La opción B es incorrecta porque solo los providers por defecto sin alias se heredan automáticamente. La opción C es incorrecta porque las configuraciones de provider no pueden pasarse como variables string. La opción D es incorrecta porque los bloques `backend` solo se permiten en el módulo raíz.",
+    },
+  },
+  {
+    id: "TF004-D5-007",
+    examSet: 1,
+    domainId: "terraform-modules",
+    objectiveId: "5a",
+    type: "true-false",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/language/modules",
+    officialDocTitle: "Modules Overview",
+    verifiedFact: {
+      en: "Every Terraform configuration has at least one module, known as the root module, which consists of the .tf files defined in the main working directory.",
+      es: "Toda configuración de Terraform tiene al menos un módulo, conocido como el módulo raíz, compuesto por los archivos .tf definidos en el directorio de trabajo principal.",
+    },
+    prompt: {
+      en: "Even if a Terraform project contains zero `module` blocks, the `.tf` files in the main working directory still form a module known as the root module.",
+      es: "Incluso si un proyecto de Terraform no contiene ningún bloque `module`, los archivos `.tf` en el directorio de trabajo principal igualmente forman un módulo conocido como el módulo raíz.",
+    },
+    options: [
+      {
+        id: "true",
+        text: {
+          en: "True",
+          es: "Verdadero",
+        },
+      },
+      {
+        id: "false",
+        text: {
+          en: "False",
+          es: "Falso",
+        },
+      },
+    ],
+    correctOptionIds: ["true"],
+    explanation: {
+      en: "The correct answer is True. In Terraform, every configuration has at least one module—the root module—consisting of the `.tf` files in the main working directory. Any modules called via `module` blocks are child modules. False is incorrect because the root module exists regardless of whether child modules are called.",
+      es: "La respuesta correcta es Verdadero: en Terraform toda configuración posee al menos un módulo —el módulo raíz— formado por los archivos `.tf` del directorio de trabajo principal. Los módulos invocados con bloques `module` son módulos hijo. La afirmación no es falsa porque el módulo raíz siempre existe aunque no se invoquen módulos hijo.",
     },
   },
 ];

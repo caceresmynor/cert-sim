@@ -5,10 +5,13 @@ import {
   ExternalLink,
   Headphones,
   Languages,
+  ListOrdered,
   RotateCcw,
+  Shuffle,
   XCircle,
 } from "lucide-react";
 import { useMemo } from "react";
+import type { PracticeOrderMode } from "../engine/examEngine.ts";
 import { gradeQuestion, summarizeSession } from "../engine/grading.ts";
 import {
   formatAllDomainsOption,
@@ -21,13 +24,20 @@ import type {
   Locale,
   QuestionType,
 } from "../shared/trackSchema.ts";
-import { buildAudioDownloadUrl } from "../utils/audioLinks.ts";
+import {
+  buildAudioDownloadUrl,
+  buildExamAudioDownloadUrl,
+} from "../utils/audioLinks.ts";
 import { InlineCodeText } from "./InlineCodeText.tsx";
 
 interface SimulatorViewProps {
   readonly track: CertificationTrack;
   readonly activeDomainId: string;
   readonly onDomainChange: (domainId: string) => void;
+  readonly practiceOrderMode: PracticeOrderMode;
+  readonly orderedQuestionIds: readonly string[];
+  readonly onTogglePracticeOrderMode: () => void;
+  readonly onReshufflePractice: () => void;
   readonly currentQuestionId: string;
   readonly onSelectQuestion: (questionId: string) => void;
   readonly draftSelections: Readonly<Record<string, readonly string[]>>;
@@ -48,6 +58,10 @@ export function SimulatorView({
   track,
   activeDomainId,
   onDomainChange,
+  practiceOrderMode,
+  orderedQuestionIds,
+  onTogglePracticeOrderMode,
+  onReshufflePractice,
   currentQuestionId,
   onSelectQuestion,
   draftSelections,
@@ -72,11 +86,35 @@ export function SimulatorView({
   }, [track.questions, subsetQuestionIds]);
 
   const filteredQuestions = useMemo(() => {
-    if (activeDomainId === "all") {
-      return poolQuestions;
+    const domainPool =
+      activeDomainId === "all"
+        ? poolQuestions
+        : poolQuestions.filter((q) => q.domainId === activeDomainId);
+
+    if (orderedQuestionIds.length === 0) {
+      return domainPool;
     }
-    return poolQuestions.filter((q) => q.domainId === activeDomainId);
-  }, [poolQuestions, activeDomainId]);
+
+    const byId = new Map(domainPool.map((q) => [q.id, q]));
+    const ordered: ExamQuestion[] = [];
+    const seen = new Set<string>();
+
+    for (const id of orderedQuestionIds) {
+      const match = byId.get(id);
+      if (match && !seen.has(id)) {
+        ordered.push(match);
+        seen.add(id);
+      }
+    }
+
+    for (const question of domainPool) {
+      if (!seen.has(question.id)) {
+        ordered.push(question);
+      }
+    }
+
+    return ordered;
+  }, [poolQuestions, activeDomainId, orderedQuestionIds]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredQuestions.findIndex((q) => q.id === currentQuestionId);
@@ -166,97 +204,136 @@ export function SimulatorView({
         </div>
       )}
 
-      {/* Control strip: domain filter + audio drill + live score */}
-      <div className="no-print flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-            <label
-              htmlFor="domain-filter"
-              className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]"
-            >
-              {messages.domainFilterLabel}
-            </label>
-            <select
-              id="domain-filter"
-              value={activeDomainId}
-              onChange={(event) => onDomainChange(event.target.value)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:w-80"
-            >
-              <option value="all">
-                {formatAllDomainsOption(
-                  messages.domainFilterAll,
-                  poolQuestions.length,
-                  locale,
-                )}
-              </option>
-              {track.domains
-                .filter((domain) => (domainQuestionCounts.get(domain.id) ?? 0) > 0)
-                .map((domain) => (
-                  <option key={domain.id} value={domain.id}>
-                    {formatDomainOption(
-                      domain.code,
-                      domain.name[locale],
-                      domainQuestionCounts.get(domain.id) ?? 0,
-                      locale,
-                    )}
-                  </option>
-                ))}
-            </select>
-          </div>
-
-          {(() => {
-            const selectedDomain =
-              activeDomainId === "all"
-                ? undefined
-                : track.domains.find((domain) => domain.id === activeDomainId);
-            const audioUrl = buildAudioDownloadUrl(
-              track,
-              locale,
-              selectedDomain?.code,
-            );
-            if (!audioUrl) {
-              return null;
-            }
-            const audioLabel = selectedDomain
-              ? `${messages.audioDownloadDomainPrefix} ${selectedDomain.code} (${locale.toUpperCase()})`
-              : messages.audioDownloadAllLabel;
-            return (
-              <a
-                id="practice-audio-download-link"
-                href={audioUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--accent-info)] transition-colors hover:border-[var(--accent-info)]/60"
+      {/* Control strip: domain filter + order controls + audio drill + live score */}
+      <div className="no-print flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <label
+                htmlFor="domain-filter"
+                className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]"
               >
-                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{audioLabel}</span>
-              </a>
-            );
-          })()}
-        </div>
+                {messages.domainFilterLabel}
+              </label>
+              <select
+                id="domain-filter"
+                value={activeDomainId}
+                onChange={(event) => onDomainChange(event.target.value)}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:w-80"
+              >
+                <option value="all">
+                  {formatAllDomainsOption(
+                    messages.domainFilterAll,
+                    poolQuestions.length,
+                    locale,
+                  )}
+                </option>
+                {track.domains
+                  .filter((domain) => (domainQuestionCounts.get(domain.id) ?? 0) > 0)
+                  .map((domain) => (
+                    <option key={domain.id} value={domain.id}>
+                      {formatDomainOption(
+                        domain.code,
+                        domain.name[locale],
+                        domainQuestionCounts.get(domain.id) ?? 0,
+                        locale,
+                      )}
+                    </option>
+                  ))}
+              </select>
+            </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 font-mono text-xs">
-            <span className="text-[var(--text-muted)]">{messages.liveScoreLabel}:</span>
-            <span className="font-semibold text-[var(--accent-primary)]">
-              {sessionSummary.correctCount}/{sessionSummary.answeredCount}
-            </span>
-            <span className="text-[var(--text-secondary)]">
-              ({sessionSummary.accuracyPercent}%)
-            </span>
+            {(() => {
+              const selectedDomain =
+                activeDomainId === "all"
+                  ? undefined
+                  : track.domains.find((domain) => domain.id === activeDomainId);
+              const audioUrl = selectedDomain
+                ? buildAudioDownloadUrl(track, locale, selectedDomain.code)
+                : buildExamAudioDownloadUrl(track, locale, 1);
+              if (!audioUrl) {
+                return null;
+              }
+              const audioLabel = selectedDomain
+                ? `${messages.audioDownloadDomainPrefix} ${selectedDomain.code} (${locale.toUpperCase()})`
+                : `${messages.audioDownloadExamPrefix} 1 (${locale.toUpperCase()})`;
+              return (
+                <a
+                  id="practice-audio-download-link"
+                  href={audioUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--accent-info)] transition-colors hover:border-[var(--accent-info)]/60"
+                >
+                  <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{audioLabel}</span>
+                </a>
+              );
+            })()}
           </div>
 
-          {sessionSummary.answeredCount > 0 && (
-            <button
-              type="button"
-              id="reset-session-button"
-              onClick={onResetSession}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              {messages.resetSessionButton}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                id="practice-order-toggle-button"
+                aria-label={messages.practiceOrderToggleLabel}
+                aria-pressed={practiceOrderMode === "random"}
+                onClick={onTogglePracticeOrderMode}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-medium transition-colors ${
+                  practiceOrderMode === "random"
+                    ? "border-[var(--accent-primary)]/50 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {practiceOrderMode === "random" ? (
+                  <>
+                    <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{messages.practiceOrderRandom}</span>
+                  </>
+                ) : (
+                  <>
+                    <ListOrdered className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{messages.practiceOrderSequential}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                id="practice-shuffle-button"
+                onClick={onReshufflePractice}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+              >
+                <Shuffle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{messages.practiceShuffleButton}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 font-mono text-xs">
+                <span className="text-[var(--text-muted)]">{messages.liveScoreLabel}:</span>
+                <span className="font-semibold text-[var(--accent-primary)]">
+                  {sessionSummary.correctCount}/{sessionSummary.answeredCount}
+                </span>
+                <span className="text-[var(--text-secondary)]">
+                  ({sessionSummary.accuracyPercent}%)
+                </span>
+              </div>
+
+              {sessionSummary.answeredCount > 0 && (
+                <button
+                  type="button"
+                  id="reset-session-button"
+                  onClick={onResetSession}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {messages.resetSessionButton}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

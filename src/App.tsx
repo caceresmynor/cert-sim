@@ -8,10 +8,14 @@ import { SimulatorView } from "./components/SimulatorView.tsx";
 import { SuiteFooter } from "./components/SuiteFooter.tsx";
 import { SuiteHeader, type ApiHealthState } from "./components/SuiteHeader.tsx";
 import {
+  buildPracticeQuestionOrder,
   computeExamReport,
   createExamSession,
+  getAvailableExamSets,
   type ExamReport,
   type ExamSession,
+  type ExamSetSelection,
+  type PracticeOrderMode,
 } from "./engine/examEngine.ts";
 import { useI18n } from "./i18n/I18nContext.tsx";
 import type { ExamQuestion } from "./shared/trackSchema.ts";
@@ -39,10 +43,15 @@ export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("simulator");
   const [simulatorMode, setSimulatorMode] = useState<SimulatorMode>("practice");
 
-  // Practice mode state
+  // Practice mode state (defaults to randomized Fisher-Yates order)
   const [activeDomainId, setActiveDomainId] = useState<string>("all");
+  const [practiceOrderMode, setPracticeOrderMode] =
+    useState<PracticeOrderMode>("random");
+  const [practiceQuestionOrder, setPracticeQuestionOrder] = useState<
+    readonly string[]
+  >(() => buildPracticeQuestionOrder(getDefaultTrack().questions, "random"));
   const [currentQuestionId, setCurrentQuestionId] = useState<string>(
-    () => getDefaultTrack().questions[0]?.id ?? "",
+    () => practiceQuestionOrder[0] ?? getDefaultTrack().questions[0]?.id ?? "",
   );
   const [practiceSubsetIds, setPracticeSubsetIds] = useState<readonly string[]>(
     [],
@@ -60,6 +69,9 @@ export function App() {
   >({});
 
   // Timed Exam mode state
+  const [selectedExamSet, setSelectedExamSet] = useState<ExamSetSelection>(
+    () => getAvailableExamSets(getDefaultTrack())[0]?.id ?? 1,
+  );
   const [examShuffleEnabled, setExamShuffleEnabled] = useState<boolean>(true);
   const [examSession, setExamSession] = useState<ExamSession | null>(null);
   const [examCurrentQuestionId, setExamCurrentQuestionId] = useState<string>("");
@@ -76,6 +88,11 @@ export function App() {
   const activeTrack = useMemo(
     () => getTrackById(activeTrackId) ?? getDefaultTrack(),
     [activeTrackId],
+  );
+
+  const availableExamSets = useMemo(
+    () => getAvailableExamSets(activeTrack),
+    [activeTrack],
   );
 
   useEffect(() => {
@@ -127,6 +144,7 @@ export function App() {
     saveExamSession({
       version: 1,
       trackId: examSession.trackId,
+      examSet: examSession.examSet,
       questionOrder: examSession.questions.map((q) => q.id),
       currentIndex,
       answers: normalizedAnswers,
@@ -211,17 +229,23 @@ export function App() {
     if (!nextTrack) {
       return;
     }
+    const nextOrder = buildPracticeQuestionOrder(
+      nextTrack.questions,
+      practiceOrderMode,
+    );
     setActiveTrackId(nextTrack.id);
     setActiveDomainId("all");
     setPracticeSubsetIds([]);
-    setCurrentQuestionId(nextTrack.questions[0]?.id ?? "");
+    setPracticeQuestionOrder(nextOrder);
+    setCurrentQuestionId(nextOrder[0] ?? nextTrack.questions[0]?.id ?? "");
+    setSelectedExamSet(getAvailableExamSets(nextTrack)[0]?.id ?? 1);
     setExamSession(null);
     setExamReport(null);
     setExamAnswers({});
     setExamFlags({});
     setExamIsPaused(false);
     setSavedExamSession(loadExamSession(nextTrack));
-  }, []);
+  }, [practiceOrderMode]);
 
   const handleDomainChange = useCallback(
     (domainId: string) => {
@@ -234,12 +258,55 @@ export function App() {
         domainId === "all"
           ? pool
           : pool.filter((q) => q.domainId === domainId);
-      if (matching[0]) {
-        setCurrentQuestionId(matching[0].id);
+      const nextOrder = buildPracticeQuestionOrder(matching, practiceOrderMode);
+      setPracticeQuestionOrder(nextOrder);
+      if (nextOrder[0]) {
+        setCurrentQuestionId(nextOrder[0]);
       }
     },
-    [activeTrack.questions, practiceSubsetIds],
+    [activeTrack.questions, practiceSubsetIds, practiceOrderMode],
   );
+
+  const handleTogglePracticeOrderMode = useCallback(() => {
+    const nextMode: PracticeOrderMode =
+      practiceOrderMode === "random" ? "sequential" : "random";
+    setPracticeOrderMode(nextMode);
+    const pool =
+      practiceSubsetIds.length > 0
+        ? activeTrack.questions.filter((q) => practiceSubsetIds.includes(q.id))
+        : activeTrack.questions;
+    const matching =
+      activeDomainId === "all"
+        ? pool
+        : pool.filter((q) => q.domainId === activeDomainId);
+    const nextOrder = buildPracticeQuestionOrder(matching, nextMode);
+    setPracticeQuestionOrder(nextOrder);
+    if (nextOrder[0]) {
+      setCurrentQuestionId(nextOrder[0]);
+    }
+  }, [
+    practiceOrderMode,
+    practiceSubsetIds,
+    activeTrack.questions,
+    activeDomainId,
+  ]);
+
+  const handleReshufflePractice = useCallback(() => {
+    setPracticeOrderMode("random");
+    const pool =
+      practiceSubsetIds.length > 0
+        ? activeTrack.questions.filter((q) => practiceSubsetIds.includes(q.id))
+        : activeTrack.questions;
+    const matching =
+      activeDomainId === "all"
+        ? pool
+        : pool.filter((q) => q.domainId === activeDomainId);
+    const nextOrder = buildPracticeQuestionOrder(matching, "random");
+    setPracticeQuestionOrder(nextOrder);
+    if (nextOrder[0]) {
+      setCurrentQuestionId(nextOrder[0]);
+    }
+  }, [practiceSubsetIds, activeTrack.questions, activeDomainId]);
 
   const handleTogglePracticeOption = useCallback(
     (question: ExamQuestion, optionId: string) => {
@@ -300,16 +367,22 @@ export function App() {
   const handleClearPracticeSubset = useCallback(() => {
     setPracticeSubsetIds([]);
     setActiveDomainId("all");
-    if (activeTrack.questions[0]) {
-      setCurrentQuestionId(activeTrack.questions[0].id);
+    const nextOrder = buildPracticeQuestionOrder(
+      activeTrack.questions,
+      practiceOrderMode,
+    );
+    setPracticeQuestionOrder(nextOrder);
+    if (nextOrder[0]) {
+      setCurrentQuestionId(nextOrder[0]);
     }
-  }, [activeTrack.questions]);
+  }, [activeTrack.questions, practiceOrderMode]);
 
   // Exam mode handlers
   const handleStartExam = useCallback(() => {
     clearExamSession(activeTrack.id);
     setSavedExamSession(null);
     const nextSession = createExamSession(activeTrack, {
+      examSet: selectedExamSet,
       shuffle: examShuffleEnabled,
     });
     setExamSession(nextSession);
@@ -319,7 +392,7 @@ export function App() {
     setExamRemainingSeconds(nextSession.durationSeconds);
     setExamIsPaused(false);
     setExamReport(null);
-  }, [activeTrack, examShuffleEnabled]);
+  }, [activeTrack, selectedExamSet, examShuffleEnabled]);
 
   const handleResumeSavedExam = useCallback(() => {
     if (!savedExamSession) {
@@ -330,7 +403,7 @@ export function App() {
       .map((id) => questionsById.get(id))
       .filter((q): q is ExamQuestion => q !== undefined);
 
-    if (restoredQuestions.length !== activeTrack.questions.length) {
+    if (restoredQuestions.length !== savedExamSession.questionOrder.length) {
       clearExamSession(activeTrack.id);
       setSavedExamSession(null);
       return;
@@ -338,6 +411,7 @@ export function App() {
 
     const restoredSession: ExamSession = {
       trackId: activeTrack.id,
+      examSet: savedExamSession.examSet,
       questions: restoredQuestions,
       durationSeconds: savedExamSession.durationSeconds,
       passingScorePercent: activeTrack.passingScorePercent,
@@ -347,6 +421,7 @@ export function App() {
     const currentQ =
       restoredQuestions[savedExamSession.currentIndex] ?? restoredQuestions[0];
 
+    setSelectedExamSet(savedExamSession.examSet);
     setExamSession(restoredSession);
     setExamCurrentQuestionId(currentQ?.id ?? "");
     setExamAnswers(savedExamSession.answers);
@@ -405,20 +480,25 @@ export function App() {
       if (missedQuestionIds.length === 0) {
         return;
       }
+      const missedPool = activeTrack.questions.filter((q) =>
+        missedQuestionIds.includes(q.id),
+      );
+      const nextOrder = buildPracticeQuestionOrder(
+        missedPool,
+        practiceOrderMode,
+      );
       setPracticeSubsetIds([...missedQuestionIds]);
       setActiveDomainId("all");
       setDraftSelections({});
       setSubmittedAnswers({});
-      const firstMissed = activeTrack.questions.find((q) =>
-        missedQuestionIds.includes(q.id),
-      );
-      if (firstMissed) {
-        setCurrentQuestionId(firstMissed.id);
+      setPracticeQuestionOrder(nextOrder);
+      if (nextOrder[0]) {
+        setCurrentQuestionId(nextOrder[0]);
       }
       setSimulatorMode("practice");
       setActiveTab("simulator");
     },
-    [activeTrack.questions],
+    [activeTrack.questions, practiceOrderMode],
   );
 
   return (
@@ -516,6 +596,10 @@ export function App() {
             track={activeTrack}
             activeDomainId={activeDomainId}
             onDomainChange={handleDomainChange}
+            practiceOrderMode={practiceOrderMode}
+            orderedQuestionIds={practiceQuestionOrder}
+            onTogglePracticeOrderMode={handleTogglePracticeOrderMode}
+            onReshufflePractice={handleReshufflePractice}
             currentQuestionId={currentQuestionId}
             onSelectQuestion={setCurrentQuestionId}
             draftSelections={draftSelections}
@@ -541,6 +625,9 @@ export function App() {
         ) : (
           <ExamModeView
             track={activeTrack}
+            availableExamSets={availableExamSets}
+            selectedExamSet={selectedExamSet}
+            onSelectExamSet={setSelectedExamSet}
             session={examSession}
             savedSession={savedExamSession}
             onResumeSavedExam={handleResumeSavedExam}

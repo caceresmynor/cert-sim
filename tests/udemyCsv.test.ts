@@ -78,13 +78,13 @@ describe("Udemy Practice Tests CSV exporter & CWE-1236 defense", () => {
     );
   });
 
-  it("exports all 40 terraform-004 questions in EN and ES matching Udemy's 17-column template", () => {
+  it("exports all 60 terraform-004 Exam 1 questions in EN and ES matching Udemy's 17-column template", () => {
     for (const locale of ["en", "es"] as const) {
-      const csv = exportTrackToUdemyCsv(terraform004Track, locale);
+      const csv = exportTrackToUdemyCsv(terraform004Track, locale, 1);
       const rows = parseCsvRows(csv);
 
-      expect(terraform004Track.questions).toHaveLength(40);
-      expect(rows).toHaveLength(41);
+      expect(terraform004Track.questions).toHaveLength(60);
+      expect(rows).toHaveLength(61);
       expect(rows[0]).toEqual([...UDEMY_CSV_HEADERS]);
 
       for (let index = 0; index < terraform004Track.questions.length; index += 1) {
@@ -103,5 +103,11 @@ describe("Udemy Practice Tests CSV exporter & CWE-1236 defense", () => {
         expect(row[16]?.length).toBeGreaterThan(0);
       }
     }
+
+    // Filtering by an empty exam set returns only the header row
+    const emptyExam2Csv = exportTrackToUdemyCsv(terraform004Track, "en", 2);
+    const emptyRows = parseCsvRows(emptyExam2Csv);
+    expect(emptyRows).toHaveLength(1);
+    expect(emptyRows[0]).toEqual([...UDEMY_CSV_HEADERS]);
   });
 });

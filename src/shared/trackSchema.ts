@@ -13,6 +13,15 @@ export type QuestionType = (typeof QUESTION_TYPES)[number];
 export const ACCESS_TIERS = ["free", "pro"] as const;
 export type AccessTier = (typeof ACCESS_TIERS)[number];
 
+export const EXAM_SETS = [1, 2, 3] as const;
+export type ExamSetNumber = (typeof EXAM_SETS)[number];
+
+export const examSetSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+
 const nonEmptyTrimmedString = z
   .string()
   .refine((value) => value.trim().length > 0, {
@@ -92,6 +101,7 @@ export const examQuestionSchema = z
         /^[A-Z0-9]+-D[0-9]+-[0-9]{3}$/,
         "Question ID must follow format like 'TF004-D1-001'.",
       ),
+    examSet: examSetSchema,
     domainId: nonEmptyTrimmedString,
     objectiveId: nonEmptyTrimmedString,
     type: z.enum(QUESTION_TYPES),

@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D8-001",
+    examSet: 1,
     domainId: "hcp-terraform",
     objectiveId: "8c",
     type: "multiple-select",
@@ -56,6 +57,7 @@ export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D8-002",
+    examSet: 1,
     domainId: "hcp-terraform",
     objectiveId: "8d",
     type: "single-choice",
@@ -117,6 +119,7 @@ export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D8-003",
+    examSet: 1,
     domainId: "hcp-terraform",
     objectiveId: "8b",
     type: "single-choice",
@@ -170,6 +173,7 @@ export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D8-004",
+    examSet: 1,
     domainId: "hcp-terraform",
     objectiveId: "8a",
     type: "single-choice",
@@ -223,6 +227,7 @@ export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D8-005",
+    examSet: 1,
     domainId: "hcp-terraform",
     objectiveId: "8c",
     type: "multiple-select",
@@ -271,6 +276,166 @@ export const DOMAIN_8_QUESTIONS: readonly ExamQuestion[] = [
     explanation: {
       en: "Options A and B are correct: variable sets support both Terraform variables and environment variables scoped globally, to projects, or to specific workspaces, and workspace-level variables override variable set values with the same key. Option C is incorrect because Sensitive variables in HCP Terraform are write-only in the UI/API—nobody can read them back after saving. Option D is incorrect because variable sets support both Terraform and environment variables.",
       es: "Las opciones A y B son correctas: los variable sets admiten tanto variables de Terraform como variables de entorno con alcance global, de project o de workspaces específicos, y las variables a nivel de workspace sobrescriben los valores de un variable set con la misma clave. La opción C es incorrecta porque las variables Sensitive en HCP Terraform son de solo escritura en la UI/API y nadie puede leerlas de vuelta tras guardarlas. La opción D es incorrecta porque los variable sets soportan ambos tipos de variables.",
+    },
+  },
+  {
+    id: "TF004-D8-006",
+    examSet: 1,
+    domainId: "hcp-terraform",
+    objectiveId: "8b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cloud-docs/registry",
+    officialDocTitle: "Private Registry in HCP Terraform",
+    verifiedFact: {
+      en: "The HCP Terraform Private Registry lets an organization publish, version, and share internal Terraform modules and private providers securely within the organization, with access governed by organization permissions.",
+      es: "El Private Registry de HCP Terraform permite a una organización publicar, versionar y compartir módulos internos de Terraform y providers privados de forma segura dentro de la organización, con acceso gobernado por los permisos de la organización.",
+    },
+    prompt: {
+      en: "An enterprise platform team wants to distribute internally vetted, versioned Terraform modules and custom providers exclusively to its own engineering teams without exposing them on the public Terraform Registry. Which HCP Terraform feature fulfills this requirement?",
+      es: "Un equipo de plataforma empresarial quiere distribuir módulos de Terraform versionados y providers propios exclusivamente entre sus equipos internos sin exponerlos en el Terraform Registry público. ¿Qué capacidad de HCP Terraform cumple este requisito?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "The HCP Terraform Private Registry",
+          es: "El Private Registry de HCP Terraform",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Workspace Run Triggers",
+          es: "Los Run Triggers de workspaces",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Local execution mode",
+          es: "El modo de ejecución local",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "The `terraform_remote_state` data source",
+          es: "El data source `terraform_remote_state`",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: the HCP Terraform Private Registry hosts versioned private modules and private providers scoped strictly to your organization (`app.terraform.io/<ORG>/<NAME>/<PROVIDER>`). Option B is incorrect because run triggers chain runs between workspaces. Option C is incorrect because local execution mode runs plans/applies on a local machine while storing state in HCP Terraform. Option D is incorrect because `terraform_remote_state` reads root outputs from another state, not module packages.",
+      es: "La opción A es correcta: el Private Registry de HCP Terraform aloja módulos privados versionados y providers privados restringidos a tu organización (`app.terraform.io/<ORG>/<NAME>/<PROVIDER>`). La opción B es incorrecta porque los run triggers encadenan ejecuciones entre workspaces. La opción C es incorrecta porque el modo de ejecución local ejecuta plan/apply en tu máquina usando HCP Terraform solo para el state. La opción D es incorrecta porque `terraform_remote_state` lee outputs de otro state, no paquetes de módulos.",
+    },
+  },
+  {
+    id: "TF004-D8-007",
+    examSet: 1,
+    domainId: "hcp-terraform",
+    objectiveId: "8a",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/cloud-docs/workspaces/settings",
+    officialDocTitle: "Workspace Settings — Execution Mode",
+    verifiedFact: {
+      en: "HCP Terraform workspaces support three execution modes: Remote (runs on HCP Terraform's managed infrastructure), Agent (runs on self-hosted HCP Terraform Agents inside private or on-premises networks), and Local (runs on your local machine while using HCP Terraform solely for remote state storage).",
+      es: "Los workspaces de HCP Terraform soportan tres modos de ejecución: Remote (corre en la infraestructura gestionada de HCP Terraform), Agent (corre en HCP Terraform Agents autoalojados dentro de redes privadas u on-premises) y Local (corre en tu máquina local usando HCP Terraform solo para guardar el state remoto).",
+    },
+    prompt: {
+      en: "Your organization manages on-premises virtualization endpoints inside an isolated private network that cannot be reached from public internet IP addresses, yet you still want centralized HCP Terraform runs, policy checks, and state management. Which workspace execution mode should you select?",
+      es: "Tu organización gestiona endpoints de virtualización on-premises dentro de una red privada aislada inaccesible desde internet público, pero deseas mantener runs centralizados, políticas y gestión de state en HCP Terraform. ¿Qué modo de ejecución de workspace debes seleccionar?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Agent execution mode, running self-hosted HCP Terraform Agents inside the private network.",
+          es: "Modo de ejecución Agent, ejecutando HCP Terraform Agents autoalojados dentro de la red privada.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Local execution mode, which automatically evaluates Sentinel policies on developer laptops.",
+          es: "Modo de ejecución Local, que evalúa automáticamente políticas Sentinel en los portátiles de los desarrolladores.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Remote execution mode without any network connectivity or agents.",
+          es: "Modo de ejecución Remote sin ninguna conectividad de red ni agentes.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Speculative-only mode, which applies changes directly from pull requests.",
+          es: "Modo solo especulativo, que aplica cambios directamente desde pull requests.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: Agent execution mode deploys lightweight HCP Terraform Agents inside your private or on-premises network that poll HCP Terraform outbound over HTTPS and execute plans/applies against internal endpoints while preserving HCP Terraform governance. Option B is incorrect because Local execution mode bypasses HCP Terraform remote runs and policy checks. Option C is incorrect because HCP Terraform's public runners cannot reach an isolated private network. Option D is incorrect because speculative plans can never apply changes.",
+      es: "La opción A es correcta: el modo de ejecución Agent despliega HCP Terraform Agents ligeros dentro de tu red privada u on-premises que se comunican hacia afuera por HTTPS con HCP Terraform y ejecutan plan/apply contra los endpoints internos conservando la gobernanza centralizada. La opción B es incorrecta porque el modo Local omite los runs remotos y las políticas en HCP Terraform. La opción C es incorrecta porque los runners públicos de HCP Terraform no alcanzan redes privadas aisladas. La opción D es incorrecta porque los planes especulativos nunca pueden aplicarse.",
+    },
+  },
+  {
+    id: "TF004-D8-008",
+    examSet: 1,
+    domainId: "hcp-terraform",
+    objectiveId: "8d",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/login",
+    officialDocTitle: "Command: terraform login",
+    verifiedFact: {
+      en: "Running terraform login obtains an API token for HCP Terraform (app.terraform.io) or another Terraform-compatible host and saves it locally in the CLI credentials file for CLI-driven workflows and private registry access.",
+      es: "Ejecutar terraform login obtiene un token de API para HCP Terraform (app.terraform.io) u otro host compatible con Terraform y lo guarda localmente en el archivo de credenciales de la CLI para flujos CLI-driven y acceso al private registry.",
+    },
+    prompt: {
+      en: "Before running `terraform init` against a configuration with a `cloud` block for `app.terraform.io` on a fresh developer workstation, which CLI command obtains and stores your HCP Terraform user API token locally?",
+      es: "Antes de ejecutar `terraform init` sobre una configuración con bloque `cloud` para `app.terraform.io` en una estación de trabajo nueva, ¿qué comando CLI obtiene y almacena localmente tu token de API de usuario de HCP Terraform?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "terraform login",
+          es: "terraform login",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "terraform init -auth",
+          es: "terraform init -auth",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "terraform workspace select",
+          es: "terraform workspace select",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "terraform providers lock",
+          es: "terraform providers lock",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `terraform login` (defaulting to `app.terraform.io`) opens the HCP Terraform token generation flow and stores the resulting API token in your local CLI credentials file (`credentials.tfrc.json`). Option B is incorrect because `terraform init` has no `-auth` flag. Option C is incorrect because `terraform workspace select` switches workspaces rather than authenticating. Option D is incorrect because `terraform providers lock` writes multi-platform provider hashes to `.terraform.lock.hcl`.",
+      es: "La opción A es correcta: `terraform login` (que por defecto apunta a `app.terraform.io`) inicia el flujo de generación de token de HCP Terraform y guarda el token de API en el archivo local de credenciales de la CLI (`credentials.tfrc.json`). La opción B es incorrecta porque `terraform init` no tiene una bandera `-auth`. La opción C es incorrecta porque `terraform workspace select` cambia de workspace y no autentica. La opción D es incorrecta porque `terraform providers lock` escribe hashes multiplataforma en `.terraform.lock.hcl`.",
     },
   },
 ];

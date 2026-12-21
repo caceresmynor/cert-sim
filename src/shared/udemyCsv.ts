@@ -119,12 +119,18 @@ export function buildUdemyCsvRow(
 export function exportTrackToUdemyCsv(
   track: CertificationTrack,
   locale: Locale,
+  examSet: 1 | 2 | 3 | "all" = "all",
 ): string {
   const lines: string[] = [
     UDEMY_CSV_HEADERS.map((header) => escapeCsvField(header)).join(","),
   ];
 
-  for (const question of track.questions) {
+  const questions =
+    examSet === "all"
+      ? track.questions
+      : track.questions.filter((q) => q.examSet === examSet);
+
+  for (const question of questions) {
     const row = buildUdemyCsvRow(track, question, locale);
     lines.push(row.map((cell) => escapeCsvField(cell)).join(","));
   }

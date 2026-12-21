@@ -2,7 +2,10 @@ import { ExternalLink, Headphones } from "lucide-react";
 import { useMemo } from "react";
 import { useI18n } from "../i18n/I18nContext.tsx";
 import type { CertificationTrack } from "../shared/trackSchema.ts";
-import { buildAudioDownloadUrl } from "../utils/audioLinks.ts";
+import {
+  buildAudioDownloadUrl,
+  buildExamAudioDownloadUrl,
+} from "../utils/audioLinks.ts";
 
 interface CoverageViewProps {
   readonly track: CertificationTrack;
@@ -17,7 +20,7 @@ export function CoverageView({ track }: CoverageViewProps) {
   const { locale, messages } = useI18n();
 
   const fullPackAudioUrl = useMemo(
-    () => buildAudioDownloadUrl(track, locale),
+    () => buildExamAudioDownloadUrl(track, locale, 1),
     [track, locale],
   );
 
@@ -75,7 +78,9 @@ export function CoverageView({ track }: CoverageViewProps) {
             className="no-print inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 font-mono text-xs text-[var(--accent-info)] transition-colors hover:border-[var(--accent-info)]/60"
           >
             <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{messages.audioCoverageFullPackButton}</span>
+            <span>
+              {messages.audioCoverageExamPackPrefix} 1 ({locale.toUpperCase()})
+            </span>
           </a>
         )}
       </div>

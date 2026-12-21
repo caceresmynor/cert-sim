@@ -3,6 +3,7 @@ set -euo pipefail
 
 TRACK="terraform-004"
 LANG_MODE="both"
+EXAM_SET="all"
 PAUSE_SECONDS="5"
 INCLUDE_CODE="false"
 VOICE_EN="en-US-AndrewNeural"
@@ -20,6 +21,7 @@ Usage:
 Options:
   --track <id>            Certification track ID (default: terraform-004)
   --lang <both|es|en>     Language packs to generate (default: both)
+  --exam <all|1|2|3>      Exam set to generate incrementally (default: all)
   --pause <seconds>       Active-recall silence duration (default: 5)
   --include-code <bool>   Include questions with HCL snippets (default: false)
   --voice-en <name>       edge-tts English voice (default: en-US-AndrewNeural)
@@ -45,6 +47,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --lang=*)
       LANG_MODE="${1#*=}"
+      shift
+      ;;
+    --exam)
+      EXAM_SET="${2:-}"
+      shift 2
+      ;;
+    --exam=*)
+      EXAM_SET="${1#*=}"
       shift
       ;;
     --pause)
@@ -131,17 +141,21 @@ if [[ -z "${ESBUILD_BINARY_PATH:-}" ]]; then
   fi
 fi
 
-echo "==> Exporting audio manifest (${TRACK}, lang=${LANG_MODE}, pause=${PAUSE_SECONDS}s, includeCode=${INCLUDE_CODE})"
+rm -f "${OUT_DIR}"/*.mp3
+
+echo "==> Exporting audio manifest (${TRACK}, lang=${LANG_MODE}, exam=${EXAM_SET}, pause=${PAUSE_SECONDS}s, includeCode=${INCLUDE_CODE})"
 npm run export:audio-manifest -- \
   --track="${TRACK}" \
   --lang="${LANG_MODE}" \
+  --exam="${EXAM_SET}" \
   --pause="${PAUSE_SECONDS}" \
   --include-code="${INCLUDE_CODE}" \
   --out="${MANIFEST_PATH}"
 
-echo "==> Synthesizing MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES})"
+echo "==> Synthesizing MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES}, exam=${EXAM_SET})"
 python3 -u scripts/build-audio-mp3.py \
   --engine edge \
+  --exam "${EXAM_SET}" \
   --manifest "${MANIFEST_PATH}" \
   --out-dir "${OUT_DIR}" \
   --voice-en "${VOICE_EN}" \

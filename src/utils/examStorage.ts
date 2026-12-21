@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { CertificationTrack } from "../shared/trackSchema.ts";
+import { DEFAULT_EXAM_QUESTION_LIMIT } from "../engine/examEngine.ts";
+import {
+  examSetSchema,
+  type CertificationTrack,
+} from "../shared/trackSchema.ts";
 
 export const EXAM_STORAGE_PREFIX = "cert-sim-exam-v1:";
 
@@ -9,10 +13,13 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
+const persistedExamSetSchema = z.union([examSetSchema, z.literal("random")]);
+
 const persistedExamSessionSchema = z
   .object({
     version: z.literal(1),
     trackId: z.string().min(1),
+    examSet: persistedExamSetSchema,
     questionOrder: z.array(z.string().min(1)).min(1),
     currentIndex: z.number().int().min(0),
     answers: z.record(z.string(), z.array(z.string())),
@@ -110,11 +117,22 @@ export function loadExamSession(
       return null;
     }
 
-    const questionsById = new Map(track.questions.map((q) => [q.id, q]));
-    if (data.questionOrder.length !== track.questions.length) {
+    const eligibleQuestions =
+      data.examSet === "random"
+        ? track.questions
+        : track.questions.filter((q) => q.examSet === data.examSet);
+
+    const expectedLength =
+      data.examSet === "random"
+        ? Math.min(DEFAULT_EXAM_QUESTION_LIMIT, eligibleQuestions.length)
+        : eligibleQuestions.length;
+
+    if (expectedLength === 0 || data.questionOrder.length !== expectedLength) {
       clearExamSession(track.id, storage);
       return null;
     }
+
+    const questionsById = new Map(eligibleQuestions.map((q) => [q.id, q]));
 
     const seenOrderIds = new Set<string>();
     for (const qId of data.questionOrder) {
@@ -137,7 +155,7 @@ export function loadExamSession(
 
     for (const [qId, selectedOptionIds] of Object.entries(data.answers)) {
       const question = questionsById.get(qId);
-      if (!question) {
+      if (!question || !seenOrderIds.has(qId)) {
         clearExamSession(track.id, storage);
         return null;
       }
@@ -149,7 +167,7 @@ export function loadExamSession(
     }
 
     for (const qId of Object.keys(data.flags)) {
-      if (!questionsById.has(qId)) {
+      if (!seenOrderIds.has(qId)) {
         clearExamSession(track.id, storage);
         return null;
       }

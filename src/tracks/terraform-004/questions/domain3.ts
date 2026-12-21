@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D3-001",
+    examSet: 1,
     domainId: "core-workflow",
     objectiveId: "3c",
     type: "true-false",
@@ -41,6 +42,7 @@ export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D3-002",
+    examSet: 1,
     domainId: "core-workflow",
     objectiveId: "3e",
     type: "multiple-select",
@@ -93,6 +95,7 @@ export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D3-003",
+    examSet: 1,
     domainId: "core-workflow",
     objectiveId: "3d",
     type: "single-choice",
@@ -145,6 +148,7 @@ export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D3-004",
+    examSet: 1,
     domainId: "core-workflow",
     objectiveId: "3g",
     type: "single-choice",
@@ -197,6 +201,7 @@ export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D3-005",
+    examSet: 1,
     domainId: "core-workflow",
     objectiveId: "3f",
     type: "single-choice",
@@ -245,6 +250,165 @@ export const DOMAIN_3_QUESTIONS: readonly ExamQuestion[] = [
     explanation: {
       en: "Option A is correct: `terraform plan -destroy` runs a speculative plan in destroy mode and shows every object slated for deletion without applying changes. Option B is incorrect because `-auto-approve` immediately destroys all managed infrastructure without confirmation. Option C is incorrect because `-refresh-only` reconciles state with real infrastructure without destroying resources. Option D is incorrect because `terraform state rm` detaches resources from state rather than planning their destruction.",
       es: "La opción A es correcta: `terraform plan -destroy` ejecuta un plan especulativo en modo destrucción y muestra cada objeto que se eliminaría sin aplicar cambios. La opción B es incorrecta porque `-auto-approve` destruye inmediatamente toda la infraestructura gestionada sin confirmación. La opción C es incorrecta porque `-refresh-only` sincroniza el state con la infraestructura real sin destruir recursos. La opción D es incorrecta porque `terraform state rm` desvincula recursos del state en lugar de planificar su destrucción.",
+    },
+  },
+  {
+    id: "TF004-D3-006",
+    examSet: 1,
+    domainId: "core-workflow",
+    objectiveId: "3a",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/run",
+    officialDocTitle: "Terraform Workflow for Provisioning Infrastructure",
+    verifiedFact: {
+      en: "The core Terraform provisioning workflow consists of three stages: Write (authoring HCL configuration), Plan (previewing proposed infrastructure changes), and Apply (executing approved changes and updating state).",
+      es: "El flujo principal de aprovisionamiento en Terraform consta de tres etapas: Write (escribir configuración HCL), Plan (previsualizar los cambios propuestos en la infraestructura) y Apply (ejecutar los cambios aprobados y actualizar el state).",
+    },
+    prompt: {
+      en: "What are the three core stages of the standard Terraform provisioning workflow in their intended order?",
+      es: "¿Cuáles son las tres etapas principales del flujo estándar de aprovisionamiento de Terraform en su orden correcto?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Write -> Plan -> Apply",
+          es: "Write -> Plan -> Apply",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Compile -> Deploy -> Audit",
+          es: "Compile -> Deploy -> Audit",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Apply -> Plan -> Destroy",
+          es: "Apply -> Plan -> Destroy",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Import -> Format -> Destroy",
+          es: "Import -> Format -> Destroy",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: HashiCorp defines the core Terraform workflow as Write (authoring configuration), Plan (generating and reviewing an execution plan), and Apply (provisioning approved changes). Option B is incorrect because Terraform does not use a Compile-Deploy-Audit pipeline model. Option C is reversed because planning must precede applying changes. Option D lists auxiliary maintenance operations rather than the core provisioning workflow.",
+      es: "La opción A es correcta: HashiCorp define el flujo principal de Terraform como Write (escribir la configuración), Plan (generar y revisar un plan de ejecución) y Apply (aprovisionar los cambios aprobados). La opción B es incorrecta porque Terraform no sigue un modelo Compile-Deploy-Audit. La opción C está invertida porque planificar debe preceder a aplicar cambios. La opción D enumera operaciones auxiliares de mantenimiento en lugar del flujo principal.",
+    },
+  },
+  {
+    id: "TF004-D3-007",
+    examSet: 1,
+    domainId: "core-workflow",
+    objectiveId: "3b",
+    type: "multiple-select",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/init",
+    officialDocTitle: "Command: terraform init",
+    verifiedFact: {
+      en: "terraform init prepares a working directory by initializing the configured backend, downloading and installing required provider plugins, installing referenced child modules, and creating or updating .terraform.lock.hcl.",
+      es: "terraform init prepara un directorio de trabajo inicializando el backend configurado, descargando e instalando los plugins de provider requeridos, instalando módulos hijo referenciados y creando o actualizando .terraform.lock.hcl.",
+    },
+    prompt: {
+      en: "Which TWO tasks does `terraform init` perform when preparing a working directory?",
+      es: "¿Cuáles DOS tareas realiza `terraform init` al preparar un directorio de trabajo?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Initializes the configured backend (or HCP Terraform cloud integration) for storing state.",
+          es: "Inicializa el backend configurado (o la integración cloud de HCP Terraform) para almacenar el state.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Downloads and installs required provider plugins and referenced child modules into `.terraform/`.",
+          es: "Descarga e instala los plugins de provider requeridos y los módulos hijo referenciados dentro de `.terraform/`.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Provisions any newly declared cloud resources in your `.tf` files automatically.",
+          es: "Aprovisiona automáticamente cualquier recurso cloud recién declarado en tus archivos `.tf`.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Rewrites all `.tf` files in the repository to enforce canonical HCL indentation.",
+          es: "Reescribe todos los archivos `.tf` del repositorio para aplicar sangría HCL canónica.",
+        },
+      },
+    ],
+    correctOptionIds: ["a", "b"],
+    explanation: {
+      en: "Options A and B are correct: `terraform init` configures the backend, installs provider plugins and child modules into `.terraform/`, and records provider selections in `.terraform.lock.hcl`. Option C is incorrect because `terraform init` never creates or modifies cloud infrastructure—that is done by `terraform apply`. Option D is incorrect because canonical formatting is handled exclusively by `terraform fmt`.",
+      es: "Las opciones A y B son correctas: `terraform init` configura el backend, instala plugins de provider y módulos hijo en `.terraform/` y registra las selecciones de providers en `.terraform.lock.hcl`. La opción C es incorrecta porque `terraform init` nunca crea ni modifica infraestructura cloud (eso corresponde a `terraform apply`). La opción D es incorrecta porque el formateo canónico corresponde exclusivamente a `terraform fmt`.",
+    },
+  },
+  {
+    id: "TF004-D3-008",
+    examSet: 1,
+    domainId: "core-workflow",
+    objectiveId: "3d",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/plan",
+    officialDocTitle: "Command: terraform plan",
+    verifiedFact: {
+      en: "Running terraform plan -detailed-exitcode returns exit code 0 when the diff is empty, 1 on error, and 2 when the plan succeeded with non-empty infrastructure or output changes.",
+      es: "Ejecutar terraform plan -detailed-exitcode devuelve el código de salida 0 cuando el diff está vacío, 1 ante un error y 2 cuando el plan tuvo éxito y detectó cambios pendientes en infraestructura u outputs.",
+    },
+    prompt: {
+      en: "A nightly CI drift-detection job runs `terraform plan -detailed-exitcode`. What does an exit code of `2` indicate?",
+      es: "Un job nocturno de detección de drift en CI ejecuta `terraform plan -detailed-exitcode`. ¿Qué indica un código de salida `2`?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "The plan succeeded and detected pending changes (a non-empty diff) between configuration and current state.",
+          es: "El plan tuvo éxito y detectó cambios pendientes (un diff no vacío) entre la configuración y el state actual.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "The plan succeeded with zero changes required.",
+          es: "El plan tuvo éxito sin requerir ningún cambio.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "The plan failed due to an HCL syntax error or invalid provider credentials.",
+          es: "El plan falló debido a un error de sintaxis HCL o credenciales inválidas del provider.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Terraform automatically applied the detected changes without confirmation.",
+          es: "Terraform aplicó automáticamente los cambios detectados sin confirmación.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: with `-detailed-exitcode`, `terraform plan` returns `2` when planning succeeds and a non-empty diff is present, allowing automation scripts to trigger alerts or follow-up steps. Option B corresponds to exit code `0`. Option C corresponds to exit code `1`. Option D is incorrect because `terraform plan` never applies changes.",
+      es: "La opción A es correcta: con `-detailed-exitcode`, `terraform plan` devuelve `2` cuando el plan tiene éxito y existe un diff no vacío, permitiendo que los scripts de automatización disparen alertas o pasos posteriores. La opción B corresponde al código de salida `0`. La opción C corresponde al código de salida `1`. La opción D es incorrecta porque `terraform plan` nunca aplica cambios.",
     },
   },
 ];

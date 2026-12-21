@@ -30,6 +30,11 @@ Este documento define la arquitectura, reglas de seguridad, disciplina anti-aluc
   - Estas reglas se aplican de forma automática en `npm run verify:bank` mediante el linter editorial (`src/shared/editorialLinter.ts`).
 - Cada explicación (`explanation`) debe justificar explícitamente **por qué la opción o conjunto de opciones correctas es válido** y **por qué cada distractor es incorrecto**.
 
+### 2.3 Diseño de Bancos Multi-Examen (`examSet`) y Cero Duplicados
+- Cada track puede escalar hasta **3 exámenes completos independientes** (`examSet: 1 | 2 | 3`) de **60 preguntas verificadas por set** (hasta 180 preguntas por track).
+- **Cero repetición de conceptos entre sets:** no se permite duplicar enunciados ni reciclar el mismo concepto o `verifiedFact` entre preguntas del mismo track (incluyendo entre `examSet: 1`, `2` y `3`).
+- Esta disciplina se verifica automáticamente en `npm run verify:bank` mediante `src/shared/duplicateDetector.ts` (duplicados exactos, casi-duplicados con similitud Jaccard `>= 0.60` en `en`/`es` y conceptos repetidos dentro del mismo dominio con similitud `>= 0.70` en `verifiedFact.en`).
+
 ---
 
 ## 3. Reglas de Seguridad No Negociables

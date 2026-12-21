@@ -28,7 +28,7 @@ MAX_DOWNLOAD_RETRIES = 3
 DOWNLOAD_TIMEOUT_SECONDS = 120
 EDGE_TTS_TIMEOUT_SECONDS = 30
 MAX_EDGE_RETRIES = 4
-USER_AGENT = "cert-sim-audio-builder/0.4.0 (+https://github.com/caceresmynor/cert-sim)"
+USER_AGENT = "cert-sim-audio-builder/0.5.0 (+https://github.com/caceresmynor/cert-sim)"
 
 
 def build_voice_urls(voice_name: str) -> tuple[str, str]:
@@ -352,6 +352,7 @@ def main(args: argparse.Namespace) -> int:
     default_voice_en, default_voice_es = DEFAULT_VOICES[engine]
     voice_en = args.voice_en or default_voice_en
     voice_es = args.voice_es or default_voice_es
+    exam_filter: str = args.exam
 
     manifest_path = Path(args.manifest)
     out_dir = Path(args.out_dir)
@@ -363,8 +364,17 @@ def main(args: argparse.Namespace) -> int:
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     packs: list[dict[str, Any]] = manifest.get("packs", [])
+    if exam_filter != "all":
+        target_exam = int(exam_filter)
+        packs = [
+            p
+            for p in packs
+            if p.get("scope") == "domain"
+            or (p.get("scope") == "exam" and p.get("examSet") == target_exam)
+        ]
+
     if not packs:
-        print("Manifest contains 0 packs; nothing to synthesize.", file=sys.stderr, flush=True)
+        print("Manifest contains 0 matching packs; nothing to synthesize.", file=sys.stderr, flush=True)
         return 1
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -378,7 +388,7 @@ def main(args: argparse.Namespace) -> int:
     for locale, locale_packs in packs_by_locale.items():
         voice_name = voice_es if locale == "es" else voice_en
         print(
-            f"\n=== Locale: {locale.upper()} (engine: {engine}, voice: {voice_name}) ===",
+            f"\n=== Locale: {locale.upper()} (engine: {engine}, voice: {voice_name}, exam: {exam_filter}) ===",
             flush=True,
         )
 
@@ -391,7 +401,9 @@ def main(args: argparse.Namespace) -> int:
             [p for p in locale_packs if p.get("scope") == "domain"],
             key=domain_sort_key,
         )
-        all_packs = [p for p in locale_packs if p.get("scope") == "all"]
+        exam_packs = [
+            p for p in locale_packs if p.get("scope") in ("exam", "all")
+        ]
 
         generated_domain_paths: list[Path] = []
         for domain_pack in domain_packs:
@@ -405,16 +417,24 @@ def main(args: argparse.Namespace) -> int:
             generated_domain_paths.append(domain_mp3)
             total_written += 1
 
-        for all_pack in all_packs:
-            if generated_domain_paths:
+        # Reuse synthesized domain MP3s when a single exam pack matches the exact domain set
+        can_concat_domains = (
+            len(exam_packs) == 1
+            and len(generated_domain_paths) > 0
+            and sum(int(p.get("questionCount", 0)) for p in domain_packs)
+            == int(exam_packs[0].get("questionCount", -1))
+        )
+
+        for exam_pack in exam_packs:
+            if can_concat_domains:
                 build_all_pack_from_domains(
-                    all_pack["filename"],
+                    exam_pack["filename"],
                     generated_domain_paths,
                     out_dir,
                 )
             else:
                 build_pack_from_tts(
-                    all_pack,
+                    exam_pack,
                     synthesize_segment,
                     voice_name,
                     engine,
@@ -438,6 +458,12 @@ def parse_args() -> argparse.Namespace:
         choices=("piper", "edge"),
         default=DEFAULT_ENGINE,
         help="TTS engine to use: 'piper' (offline CPU, default) or 'edge' (neural cloud voices)",
+    )
+    parser.add_argument(
+        "--exam",
+        choices=("all", "1", "2", "3"),
+        default="all",
+        help="Exam set to synthesize: 'all' (default) or a specific exam number (1, 2, 3)",
     )
     parser.add_argument(
         "--manifest",

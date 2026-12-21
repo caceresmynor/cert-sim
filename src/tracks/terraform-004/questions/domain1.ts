@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D1-001",
+    examSet: 1,
     domainId: "iac-concepts",
     objectiveId: "1a",
     type: "true-false",
@@ -41,6 +42,7 @@ export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D1-002",
+    examSet: 1,
     domainId: "iac-concepts",
     objectiveId: "1c",
     type: "multiple-select",
@@ -93,6 +95,7 @@ export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D1-003",
+    examSet: 1,
     domainId: "iac-concepts",
     objectiveId: "1b",
     type: "multiple-select",
@@ -145,6 +148,7 @@ export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D1-004",
+    examSet: 1,
     domainId: "iac-concepts",
     objectiveId: "1a",
     type: "single-choice",
@@ -197,6 +201,7 @@ export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D1-005",
+    examSet: 1,
     domainId: "iac-concepts",
     objectiveId: "1b",
     type: "true-false",
@@ -231,6 +236,98 @@ export const DOMAIN_1_QUESTIONS: readonly ExamQuestion[] = [
     explanation: {
       en: "The correct answer is False. Terraform Community Edition supports provisioning across any cloud provider using public providers and public Terraform Registry modules, and HCP Terraform also offers a free tier for small teams. Paid HCP Terraform plans and Terraform Enterprise add advanced collaboration, governance, private hosting, and compliance features. True is incorrect because core multi-cloud IaC and public module usage do not require a paid edition.",
       es: "La respuesta correcta es Falso: Terraform Community Edition permite aprovisionar infraestructura en cualquier proveedor cloud usando providers y módulos públicos del Terraform Registry, y HCP Terraform también dispone de un nivel gratuito para equipos pequeños. Los planes de pago y Terraform Enterprise agregan capacidades avanzadas de colaboración, gobernanza, despliegue privado y cumplimiento. La afirmación es falsa porque el uso multi-cloud y los módulos públicos no requieren una edición de pago.",
+    },
+  },
+  {
+    id: "TF004-D1-006",
+    examSet: 1,
+    domainId: "iac-concepts",
+    objectiveId: "1b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/intro",
+    officialDocTitle: "What is Terraform?",
+    verifiedFact: {
+      en: "Adopting immutable infrastructure patterns with IaC reduces configuration drift by replacing outdated instances with newly provisioned resources built from versioned definitions instead of patching servers manually in place.",
+      es: "Adoptar patrones de infraestructura inmutable con IaC reduce el drift de configuración al reemplazar instancias desactualizadas por recursos nuevos creados desde definiciones versionadas en lugar de parchear servidores manualmente en sitio.",
+    },
+    prompt: {
+      en: "How does an immutable infrastructure pattern managed with IaC reduce configuration drift across production servers?",
+      es: "¿Cómo reduce el drift de configuración en servidores de producción un patrón de infraestructura inmutable gestionado con IaC?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Instead of modifying running servers manually over SSH, teams update versioned definitions and replace instances with freshly provisioned ones.",
+          es: "En lugar de modificar servidores en ejecución manualmente por SSH, los equipos actualizan definiciones versionadas y reemplazan las instancias por otras recién aprovisionadas.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "It locks the operating system kernel so no software updates can ever be deployed again.",
+          es: "Bloquea el kernel del sistema operativo para que nunca más puedan desplegarse actualizaciones de software.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "It requires operators to run manual ad-hoc hotfixes on every node after each deployment.",
+          es: "Exige que los operadores apliquen correcciones manuales ad-hoc en cada nodo después de cada despliegue.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "It stores live server memory snapshots inside `.tf` configuration files.",
+          es: "Almacena instantáneas de memoria de los servidores activos dentro de los archivos de configuración `.tf`.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: immutable infrastructure replaces modified components from version-controlled definitions rather than mutating running servers in place, preventing snowflake servers and reducing configuration drift. Option B is incorrect because updates are still deployed by building and replacing instances. Option C describes mutable manual patching, which causes drift. Option D is incorrect because `.tf` files store declarative configuration, never runtime memory snapshots.",
+      es: "La opción A es correcta: la infraestructura inmutable reemplaza componentes modificados a partir de definiciones versionadas en lugar de mutar servidores activos en sitio, evitando servidores únicos e inconsistentes y reduciendo el drift. La opción B es incorrecta porque las actualizaciones siguen desplegándose mediante el reemplazo de instancias. La opción C describe parcheo manual mutable, que justamente provoca drift. La opción D es incorrecta porque los archivos `.tf` contienen configuración declarativa, nunca volcados de memoria.",
+    },
+  },
+  {
+    id: "TF004-D1-007",
+    examSet: 1,
+    domainId: "iac-concepts",
+    objectiveId: "1c",
+    type: "true-false",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/intro",
+    officialDocTitle: "What is Terraform? — Multi-Provider Workflows",
+    verifiedFact: {
+      en: "A single Terraform configuration can combine multiple providers and pass exported attributes from one provider's resource as input arguments to another provider's resource, automatically ordering creation through the dependency graph.",
+      es: "Una sola configuración de Terraform puede combinar múltiples providers y pasar atributos exportados de un recurso de un provider como argumentos de entrada a un recurso de otro provider, ordenando automáticamente la creación mediante el grafo de dependencias.",
+    },
+    prompt: {
+      en: "Within a single Terraform root module, a DNS record managed by a Cloudflare provider can directly reference the public IP address attribute of an `aws_instance` resource managed by the AWS provider.",
+      es: "Dentro de un único módulo raíz de Terraform, un registro DNS gestionado por un provider de Cloudflare puede referenciar directamente el atributo de dirección IP pública de un recurso `aws_instance` gestionado por el provider de AWS.",
+    },
+    options: [
+      {
+        id: "true",
+        text: {
+          en: "True",
+          es: "Verdadero",
+        },
+      },
+      {
+        id: "false",
+        text: {
+          en: "False",
+          es: "Falso",
+        },
+      },
+    ],
+    correctOptionIds: ["true"],
+    explanation: {
+      en: "The correct answer is True. Terraform can orchestrate resources from multiple providers in the same configuration and resolve cross-provider references (for example, passing `aws_instance.web.public_ip` to a DNS provider resource) so the compute instance is created before the DNS record. False is incorrect because cross-provider composition is one of Terraform's core multi-cloud strengths.",
+      es: "La respuesta correcta es Verdadero: Terraform puede orquestar recursos de múltiples providers dentro de la misma configuración y resolver referencias entre providers (por ejemplo, pasar `aws_instance.web.public_ip` a un recurso DNS) para crear la instancia antes del registro DNS. La afirmación no es falsa porque la composición entre providers es una de las fortalezas centrales multi-cloud de Terraform.",
     },
   },
 ];

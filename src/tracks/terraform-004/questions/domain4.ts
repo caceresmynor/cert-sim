@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_4_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D4-001",
+    examSet: 1,
     domainId: "terraform-configuration",
     objectiveId: "4g",
     type: "single-choice",
@@ -65,6 +66,7 @@ export const DOMAIN_4_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D4-002",
+    examSet: 1,
     domainId: "terraform-configuration",
     objectiveId: "4h",
     type: "multiple-select",
@@ -131,6 +133,7 @@ resource "aws_db_instance" "primary" {
   },
   {
     id: "TF004-D4-003",
+    examSet: 1,
     domainId: "terraform-configuration",
     objectiveId: "4c",
     type: "single-choice",
@@ -183,6 +186,7 @@ resource "aws_db_instance" "primary" {
   },
   {
     id: "TF004-D4-004",
+    examSet: 1,
     domainId: "terraform-configuration",
     objectiveId: "4f",
     type: "multiple-select",
@@ -246,6 +250,7 @@ resource "aws_db_instance" "primary" {
   },
   {
     id: "TF004-D4-005",
+    examSet: 1,
     domainId: "terraform-configuration",
     objectiveId: "4e",
     type: "single-choice",
@@ -295,6 +300,183 @@ resource "aws_db_instance" "primary" {
     explanation: {
       en: "Option A is correct: `count` indexes resources by integer position (`[0]`, `[1]`, `[2]`), so deleting the middle item shifts `[2]` to `[1]` and can force unnecessary replacement; `for_each` addresses instances by key (`[\"subnet-b\"]`) so other instances stay untouched. Option B is incorrect because `count` and `for_each` are mutually exclusive on the same block. Option C is incorrect because `for_each` requires a map or a set of strings (`toset(...)`), not a plain list. Option D is incorrect because all managed resource instances are tracked in state.",
       es: "La opción A es correcta: `count` indexa los recursos por posición numérica (`[0]`, `[1]`, `[2]`), de modo que eliminar el elemento central desplaza `[2]` a `[1]` y puede forzar reemplazos innecesarios; `for_each` direcciona cada instancia por su clave (`[\"subnet-b\"]`) sin afectar a las demás. La opción B es incorrecta porque `count` y `for_each` son mutuamente excluyentes en un mismo bloque. La opción C es incorrecta porque `for_each` exige un mapa o un conjunto de cadenas (`toset(...)`), no una lista simple. La opción D es incorrecta porque todas las instancias de recursos gestionados se registran en el state.",
+    },
+  },
+  {
+    id: "TF004-D4-006",
+    examSet: 1,
+    domainId: "terraform-configuration",
+    objectiveId: "4a",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/language/data-sources",
+    officialDocTitle: "Query Data from External Sources",
+    verifiedFact: {
+      en: "A data block performs a read-only query against a provider to fetch information about existing external objects without creating, modifying, or destroying them, whereas a resource block manages an object's full lifecycle.",
+      es: "Un bloque data realiza una consulta de solo lectura a través de un provider para obtener información de objetos externos existentes sin crearlos, modificarlos ni destruirlos, mientras que un bloque resource gestiona el ciclo de vida completo de un objeto.",
+    },
+    prompt: {
+      en: "Your team wants to look up the latest approved Amazon Linux AMI ID maintained by the platform security team without creating or deleting any AMIs. Which HCL block type should you use?",
+      es: "Tu equipo quiere consultar el ID de la última AMI aprobada de Amazon Linux mantenida por el equipo de seguridad sin crear ni eliminar ninguna AMI. ¿Qué tipo de bloque HCL debes usar?",
+    },
+    codeSnippet: `data "aws_ami" "approved_linux" {
+  most_recent = true
+  owners      = ["123456789012"]
+
+  filter {
+    name   = "name"
+    values = ["platform-al2023-*"]
+  }
+}`,
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "A `data` block (`data \"aws_ami\" \"approved_linux\"`), because data sources read external information without managing the object's lifecycle.",
+          es: "Un bloque `data` (`data \"aws_ami\" \"approved_linux\"`), porque los data sources leen información externa sin gestionar el ciclo de vida del objeto.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "A `resource` block (`resource \"aws_ami\" \"approved_linux\"`), because only resource blocks can be referenced by `aws_instance`.",
+          es: "Un bloque `resource` (`resource \"aws_ami\" \"approved_linux\"`), porque solo los bloques resource pueden ser referenciados por `aws_instance`.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "An `output` block, because outputs query cloud APIs before resources are created.",
+          es: "Un bloque `output`, porque los outputs consultan APIs cloud antes de crear los recursos.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "A `locals` block, because local values automatically make provider API calls.",
+          es: "Un bloque `locals`, porque los valores locales ejecutan automáticamente llamadas a la API del provider.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `data` blocks perform read-only queries via providers (referenced as `data.aws_ami.approved_linux.id`) and never create, update, or destroy the queried object. Option B is incorrect because `resource` blocks manage full CRUD lifecycle and `aws_instance` can freely reference `data.*` attributes. Option C is incorrect because `output` blocks expose values rather than querying providers. Option D is incorrect because `locals` compute pure HCL expressions without making external API calls.",
+      es: "La opción A es correcta: los bloques `data` realizan consultas de solo lectura mediante providers (referenciadas como `data.aws_ami.approved_linux.id`) y nunca crean, modifican ni destruyen el objeto consultado. La opción B es incorrecta porque los bloques `resource` gestionan el ciclo de vida completo y `aws_instance` puede referenciar atributos `data.*` sin problema. La opción C es incorrecta porque los bloques `output` exponen valores y no consultan providers. La opción D es incorrecta porque `locals` evalúa expresiones HCL puras sin llamar APIs externas.",
+    },
+  },
+  {
+    id: "TF004-D4-007",
+    examSet: 1,
+    domainId: "terraform-configuration",
+    objectiveId: "4d",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/language/expressions/types",
+    officialDocTitle: "Types and Values",
+    verifiedFact: {
+      en: "In Terraform's type system, collection types (list, map, set) require all elements to share a single uniform type, whereas structural types (object, tuple) allow elements or attributes of different types.",
+      es: "En el sistema de tipos de Terraform, los tipos de colección (list, map, set) exigen que todos los elementos compartan un único tipo uniforme, mientras que los tipos estructurales (object, tuple) permiten elementos o atributos de distintos tipos.",
+    },
+    prompt: {
+      en: "You need an input variable that accepts a single server configuration containing a `name` (string), `port` (number), and `tls_enabled` (bool). Which type constraint should you declare?",
+      es: "Necesitas una variable de entrada que acepte una única configuración de servidor con `name` (string), `port` (number) y `tls_enabled` (bool). ¿Qué restricción de tipo debes declarar?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "`object({ name = string, port = number, tls_enabled = bool })`",
+          es: "`object({ name = string, port = number, tls_enabled = bool })`",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "`map(string)`",
+          es: "`map(string)`",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "`set(string)`",
+          es: "`set(string)`",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "`list(bool)`",
+          es: "`list(bool)`",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `object(...)` is a structural type that defines named attributes, each with its own distinct type (`string`, `number`, `bool`). Options B, C, and D are incorrect because `map`, `set`, and `list` are homogeneous collection types that require every element to have the same type.",
+      es: "La opción A es correcta: `object(...)` es un tipo estructural que define atributos con nombre, cada uno con su propio tipo distinto (`string`, `number`, `bool`). Las opciones B, C y D son incorrectas porque `map`, `set` y `list` son tipos de colección homogéneos que exigen que todos los elementos compartan el mismo tipo.",
+    },
+  },
+  {
+    id: "TF004-D4-008",
+    examSet: 1,
+    domainId: "terraform-configuration",
+    objectiveId: "4g",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/language/values/variables",
+    officialDocTitle: "Use Input Variables — Custom Validation Rules",
+    verifiedFact: {
+      en: "A validation block inside a variable declaration evaluates a condition expression and halts Terraform with an error showing error_message if the condition returns false.",
+      es: "Un bloque validation dentro de la declaración de una variable evalúa una expresión condition y detiene Terraform con un error mostrando error_message si la condición devuelve falso.",
+    },
+    prompt: {
+      en: "You want Terraform to immediately fail `terraform plan` with a clear error message if a caller passes an `environment` input variable value other than `dev`, `staging`, or `prod`. Which mechanism is designed for this?",
+      es: "Quieres que Terraform falle inmediatamente `terraform plan` con un mensaje de error claro si alguien pasa un valor en la variable `environment` distinto de `dev`, `staging` o `prod`. ¿Qué mecanismo está diseñado para esto?",
+    },
+    codeSnippet: `variable "environment" {
+  type = string
+
+  validation {
+    condition     = contains(["dev", "staging", "prod"], var.environment)
+    error_message = "environment must be one of: dev, staging, or prod."
+  }
+}`,
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "A `validation` block inside the `variable` block, as shown above, which halts execution with an error when `condition` is false.",
+          es: "Un bloque `validation` dentro del bloque `variable`, como se muestra arriba, que detiene la ejecución con un error cuando `condition` es falso.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "A `check` block, because `check` blocks always fail the plan with a blocking error before any resource is evaluated.",
+          es: "Un bloque `check`, porque los bloques `check` siempre fallan el plan con un error bloqueante antes de evaluar cualquier recurso.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Setting `sensitive = true` on the variable block, which restricts values to an allowlist.",
+          es: "Configurar `sensitive = true` en el bloque variable, lo cual restringe los valores a una lista permitida.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Running `terraform fmt -check`, which validates variable runtime values against custom rules.",
+          es: "Ejecutar `terraform fmt -check`, que valida valores de variables en tiempo de ejecución contra reglas personalizadas.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: a `validation` block inside a `variable` declaration validates the input early and produces a blocking error with `error_message` whenever `condition` evaluates to false. Option B is incorrect because `check` blocks run at the end of plan/apply and emit non-blocking warnings. Option C is incorrect because `sensitive = true` only redacts CLI output. Option D is incorrect because `terraform fmt` checks syntax formatting, not runtime input variable values.",
+      es: "La opción A es correcta: un bloque `validation` dentro de una declaración `variable` valida la entrada de forma temprana y produce un error bloqueante con `error_message` cuando `condition` resulta falso. La opción B es incorrecta porque los bloques `check` se ejecutan al final de plan/apply y emiten advertencias no bloqueantes. La opción C es incorrecta porque `sensitive = true` solo oculta la salida en CLI. La opción D es incorrecta porque `terraform fmt` revisa formato de estilo y no valores de variables.",
     },
   },
 ];

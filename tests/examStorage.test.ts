@@ -32,6 +32,7 @@ function buildValidPersistedSession(): PersistedExamSession {
   return {
     version: 1,
     trackId: terraform004Track.id,
+    examSet: 1,
     questionOrder: terraform004Track.questions.map((q) => q.id),
     currentIndex: 3,
     answers: firstQuestion ? { [firstQuestion.id]: [firstOptionId] } : {},
@@ -45,7 +46,7 @@ function buildValidPersistedSession(): PersistedExamSession {
 }
 
 describe("Defensive examStorage persistence", () => {
-  it("saves, restores, and clears a valid exam session", () => {
+  it("saves, restores, and clears a valid exam session with examSet", () => {
     const storage = createMemoryStorage();
     const session = buildValidPersistedSession();
 
@@ -57,11 +58,17 @@ describe("Defensive examStorage persistence", () => {
     expect(loadExamSession(terraform004Track, storage)).toBeNull();
   });
 
-  it("silently discards corrupt JSON and clears the storage key", () => {
+  it("silently discards corrupt JSON and pre-v0.5.0 sessions missing examSet", () => {
     const storage = createMemoryStorage();
     const key = getExamStorageKey(terraform004Track.id);
     storage.setItem(key, "{not-valid-json");
 
+    expect(loadExamSession(terraform004Track, storage)).toBeNull();
+    expect(storage.getItem(key)).toBeNull();
+
+    const { examSet: _omitted, ...legacySession } = buildValidPersistedSession();
+    void _omitted;
+    storage.setItem(key, JSON.stringify(legacySession));
     expect(loadExamSession(terraform004Track, storage)).toBeNull();
     expect(storage.getItem(key)).toBeNull();
   });
