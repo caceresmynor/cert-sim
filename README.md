@@ -124,17 +124,20 @@ npm run export:udemy -- --track=terraform-004 --locale=es --exam=1 --out=exports
 `cert-sim` includes a pure-language (`es` and `en`) active-recall **Audio Drill MP3** pipeline scoped by exam set (max 60 questions per exam pack) and by domain:
 
 - **UI downloads:** Practice mode and Exam Coverage expose direct `<a target="_blank" rel="noopener noreferrer">` links to GitHub Release `audio-latest` (`<trackId>-<locale>-exam-0<E>.mp3` and `<trackId>-<locale>-domain-0<N>.mp3`) with zero runtime `fetch` calls.
-- **Active-recall structure & mastering:** Each question reads the prompt and options, inserts a real silence pause (default `5 s`), plays a soft synthetic double-tone chime (`523.25 Hz -> 659.25 Hz`, ~`-18 dB`, disable with `--no-chime`) with `0.25 s` of air, and then announces the correct answer, full explanation, and verified fact. Domain packs are assembled losslessly in `44.1 kHz` mono WAV and exported in a single pass with podcast mastering (`highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11`, **`96k` CBR mono `44.1 kHz`**); exam packs are concatenated with `-c copy` to prevent double compression. Questions with long HCL `codeSnippet` blocks are excluded by default (`--include-code=false`).
+- **Active-recall structure, pronunciation & mastering:** Each question reads the prompt and options, inserts a real silence pause (default `5 s`), plays a soft synthetic double-tone chime (`523.25 Hz -> 659.25 Hz`, ~`-18 dB`, disable with `--no-chime`) with `0.25 s` of air, and then announces the correct answer (`"La respuesta correcta es: opción B."` / `"Las respuestas correctas son: opción A, y opción C."`), full explanation, and verified fact. An audio-only preprocessor (`src/shared/ttsPronunciation.ts`) cleans `snake_case`, CLI flags, Terraform file extensions, and applies an editable Spanish phonetic glossary (`prováiders`, `pláguins`, `estéit`, `I, A, C`, `H, C, L`, etc.) without altering visible UI text. Domain packs are assembled losslessly in `44.1 kHz` mono WAV and exported in a single pass with podcast mastering (`highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11`, **`96k` CBR mono `44.1 kHz`**); exam packs are concatenated with `-c copy` to prevent double compression. Questions with long HCL `codeSnippet` blocks are excluded by default (`--include-code=false`).
 - **Incremental `--exam` & dual-engine synthesis (`--engine piper|edge`):**
   - **GitHub Actions (offline CPU):** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`, with `exam: all|1|2|3`) to synthesize mastered MP3 packs **100% offline** via `scripts/build-audio-mp3.py --engine piper` (**Piper TTS** + `ffmpeg`, defaults `en_US-lessac-medium` and `es_MX-ald-medium` with cached `.piper-voices` models) and publish to the `audio-latest` release (`--latest=false`).
-  - **Local / Termux (high-quality neural voices):** Run `./scripts/publish-audio-edge.sh --exam 1` from Linux, WSL2, or Termux (Android ARM64) to generate incrementally with **`edge-tts`** (`en-US-AndrewNeural` / **`es-US-AlonsoNeural`**, optional `--rate`, `--bitrate`, `--no-chime`) and publish directly to `audio-latest` (`--latest=false`). Automatically sets `ESBUILD_BINARY_PATH` when a system `esbuild` binary is present.
+  - **Local / Termux (high-quality neural voices):** Run `./scripts/publish-audio-edge.sh --exam 1` from Linux, WSL2, or Termux (Android ARM64) to generate incrementally with **`edge-tts`** (`en-US-AndrewNeural` / **`es-US-AlonsoNeural`**, optional `--rate`, `--bitrate`, `--edge-delay`, `--no-chime`) and publish directly to `audio-latest` (`--latest=false`). **Resume (`--resume`) is enabled by default** alongside pacing jitter and 7-attempt exponential backoff to survive transient `close code 1006` drops; pass **`--force`** to rebuild from scratch. Automatically sets `ESBUILD_BINARY_PATH` when a system `esbuild` binary is present.
 
 ```bash
 # Dry-run Exam 1 manifest generation locally (no TTS or network required)
 npm run export:audio-manifest -- --track=terraform-004 --lang=both --exam=1 --pause=5 --include-code=false --out=dist-audio/manifest.json
 
-# Generate & publish Exam 1 high-quality edge-tts packs from local machine or Termux
+# Generate & publish Exam 1 high-quality edge-tts packs (resumes automatically if interrupted)
 ./scripts/publish-audio-edge.sh --track terraform-004 --lang both --exam 1 --pause 5 --rate +0% --bitrate 96k
+
+# Force a clean rebuild from scratch
+./scripts/publish-audio-edge.sh --track terraform-004 --lang es --exam 1 --force
 ```
 
 ---

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildAudioManifest,
   cleanTextForTts,
+  formatCorrectAnswerAnnouncement,
 } from "../src/shared/audioManifest.ts";
+import {
+  normalizeTextForTts,
+  SPANISH_PHONETIC_GLOSSARY,
+} from "../src/shared/ttsPronunciation.ts";
 import { terraform004Track } from "../src/tracks/terraform-004/index.ts";
 import {
   buildAudioDownloadUrl,
@@ -49,7 +54,85 @@ describe("Audio Drill links and manifest generator", () => {
     ).toBe("Run terraform fmt -check before terraform plan.");
   });
 
-  it("filters out codeSnippet questions by default and generates pure ES/EN exam-01 packs with exact pauses", () => {
+  it("normalizes snake_case, CLI flags, file extensions, and Spanish phonetic glossary without breaking English", () => {
+    expect(SPANISH_PHONETIC_GLOSSARY.length).toBeGreaterThanOrEqual(15);
+
+    const esSample =
+      "Usa `depends_on`, `for_each`, `create_before_destroy` y `aws_s3_bucket` con --auto-approve y -lock=false. " +
+      "Los providers y plugins de SaaS, PaaS e IaaS usan IaC, HCL, CLI, HCP, VCS, CI/CD, JSON y YAML. " +
+      "El backend y el state de tu workspace en el registry no afectan un statement. Revisa main.tf, terraform.tfvars, terraform.tfstate y .terraform.lock.hcl.";
+
+    const normalizedEs = normalizeTextForTts(esSample, "es");
+    expect(normalizedEs).toContain("depends on");
+    expect(normalizedEs).toContain("for each");
+    expect(normalizedEs).toContain("create before destroy");
+    expect(normalizedEs).toContain("aws s3 bucket");
+    expect(normalizedEs).toContain("auto approve");
+    expect(normalizedEs).toContain("lock igual false");
+    expect(normalizedEs).toContain("prováiders");
+    expect(normalizedEs).toContain("pláguins");
+    expect(normalizedEs).toContain("sas");
+    expect(normalizedEs).toContain("pas");
+    expect(normalizedEs).toContain("ías");
+    expect(normalizedEs).toContain("I, A, C");
+    expect(normalizedEs).toContain("H, C, L");
+    expect(normalizedEs).toContain("C, L, I");
+    expect(normalizedEs).toContain("H, C, P");
+    expect(normalizedEs).toContain("V, C, S");
+    expect(normalizedEs).toContain("C I, C D");
+    expect(normalizedEs).toContain("J, S, O, N");
+    expect(normalizedEs).toContain("yamel");
+    expect(normalizedEs).toContain("bákend");
+    expect(normalizedEs).toContain("estéit");
+    expect(normalizedEs).toContain("uórkspeis");
+    expect(normalizedEs).toContain("réyistri");
+    expect(normalizedEs).toContain("statement");
+    expect(normalizedEs).toContain("main punto T F");
+    expect(normalizedEs).toContain("terraform punto T F vars");
+    expect(normalizedEs).toContain("terraform punto T F estéit");
+    expect(normalizedEs).toContain("punto H C L");
+    expect(normalizedEs).not.toContain("_");
+    expect(normalizedEs).not.toContain("`");
+
+    const enSample =
+      "Use `depends_on`, `for_each`, --auto-approve, and -lock=false with providers, plugins, SaaS, HCL, CLI, and IaC.";
+    const normalizedEn = normalizeTextForTts(enSample, "en");
+    expect(normalizedEn).toContain("depends on");
+    expect(normalizedEn).toContain("for each");
+    expect(normalizedEn).toContain("auto approve");
+    expect(normalizedEn).toContain("lock equals false");
+    expect(normalizedEn).toContain("providers");
+    expect(normalizedEn).toContain("plugins");
+    expect(normalizedEn).toContain("SaaS");
+    expect(normalizedEn).toContain("HCL");
+    expect(normalizedEn).toContain("CLI");
+    expect(normalizedEn).toContain("IaC");
+    expect(normalizedEn).not.toContain("prováiders");
+    expect(normalizedEn).not.toContain("estéit");
+  });
+
+  it("formats single and multiple correct answers clearly in ES and EN", () => {
+    expect(formatCorrectAnswerAnnouncement(["B"], "es")).toBe(
+      "La respuesta correcta es: opción B.",
+    );
+    expect(formatCorrectAnswerAnnouncement(["A", "C"], "es")).toBe(
+      "Las respuestas correctas son: opción A, y opción C.",
+    );
+    expect(formatCorrectAnswerAnnouncement(["A", "B", "D"], "es")).toBe(
+      "Las respuestas correctas son: opción A, opción B, y opción D.",
+    );
+
+    expect(formatCorrectAnswerAnnouncement(["B"], "en")).toBe(
+      "The correct answer is: option B.",
+    );
+    expect(formatCorrectAnswerAnnouncement(["A", "C"], "en")).toBe(
+      "The correct answers are: option A, and option C.",
+    );
+  });
+
+  it("filters out codeSnippet questions by default, preserves bank immutability, and generates pure ES/EN exam-01 packs", () => {
+    const originalSnapshot = structuredClone(terraform004Track.questions);
+
     const noCodeCount = terraform004Track.questions.filter(
       (q) => q.examSet === 1 && !q.codeSnippet,
     ).length;
@@ -62,6 +145,9 @@ describe("Audio Drill links and manifest generator", () => {
       pauseSeconds: 5,
       includeCode: false,
     });
+
+    // Original question bank texts must remain completely untouched
+    expect(terraform004Track.questions).toEqual(originalSnapshot);
 
     expect(exam1Manifest.exam).toBe(1);
 
@@ -91,6 +177,17 @@ describe("Audio Drill links and manifest generator", () => {
         }
       }
     }
+
+    // Multiple-select answers in the live ES manifest must use "opción A, y opción C"
+    const esSpeechTexts = (exam1Es?.segments ?? [])
+      .filter((seg): seg is { readonly type: "speech"; readonly text: string } => seg.type === "speech")
+      .map((seg) => seg.text);
+    expect(
+      esSpeechTexts.some((text) =>
+        text.includes("Las respuestas correctas son: opción A, y opción C."),
+      ),
+    ).toBe(true);
+    expect(esSpeechTexts.every((text) => !text.includes("Respuestas correctas: A y C"))).toBe(true);
 
     // With includeCode: true, all 60 Exam 1 questions are included
     const fullManifest = buildAudioManifest(terraform004Track, {
