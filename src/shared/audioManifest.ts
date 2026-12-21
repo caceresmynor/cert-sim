@@ -1,3 +1,4 @@
+import { normalizeTextForTts } from "./ttsPronunciation.ts";
 import {
   EXAM_SETS,
   type CertificationTrack,
@@ -49,11 +50,37 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 const BETWEEN_QUESTIONS_PAUSE_SECONDS = 2;
 const MAX_QUESTIONS_PER_EXAM_PACK = 60;
 
-export function cleanTextForTts(text: string): string {
+export function cleanTextForTts(text: string, locale?: Locale): string {
+  if (locale) {
+    return normalizeTextForTts(text, locale);
+  }
   return text
     .replaceAll("`", "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function formatCorrectAnswerAnnouncement(
+  correctLetters: readonly string[],
+  locale: Locale,
+): string {
+  const optionWord = locale === "es" ? "opción" : "option";
+  const conjunction = locale === "es" ? "y" : "and";
+  const labels = correctLetters.map((letter) => `${optionWord} ${letter}`);
+
+  if (labels.length <= 1) {
+    const single = labels[0] ?? `${optionWord} `;
+    return locale === "es"
+      ? `La respuesta correcta es: ${single}.`
+      : `The correct answer is: ${single}.`;
+  }
+
+  const head = labels.slice(0, -1).join(", ");
+  const last = labels[labels.length - 1] ?? "";
+  const joined = `${head}, ${conjunction} ${last}`;
+  return locale === "es"
+    ? `Las respuestas correctas son: ${joined}.`
+    : `The correct answers are: ${joined}.`;
 }
 
 function buildQuestionSegments(
@@ -63,11 +90,11 @@ function buildQuestionSegments(
   locale: Locale,
   pauseSeconds: number,
 ): readonly AudioSegment[] {
-  const promptText = cleanTextForTts(question.prompt[locale]);
+  const promptText = normalizeTextForTts(question.prompt[locale], locale);
   const optionLines = question.options.map((opt, idx) => {
     const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
     const label = locale === "es" ? `Opción ${letter}` : `Option ${letter}`;
-    return `${label}: ${cleanTextForTts(opt.text[locale])}.`;
+    return `${label}: ${normalizeTextForTts(opt.text[locale], locale)}.`;
   });
 
   const intro =
@@ -85,18 +112,10 @@ function buildQuestionSegments(
     )
     .filter((letter): letter is string => letter !== null);
 
-  const answerIntro =
-    locale === "es"
-      ? correctLetters.length > 1
-        ? `Respuestas correctas: ${correctLetters.join(" y ")}.`
-        : `Respuesta correcta: ${correctLetters[0] ?? ""}.`
-      : correctLetters.length > 1
-        ? `Correct answers: ${correctLetters.join(" and ")}.`
-        : `Correct answer: ${correctLetters[0] ?? ""}.`;
-
-  const explanationText = cleanTextForTts(question.explanation[locale]);
+  const answerIntro = formatCorrectAnswerAnnouncement(correctLetters, locale);
+  const explanationText = normalizeTextForTts(question.explanation[locale], locale);
   const factPrefix = locale === "es" ? "Hecho verificado:" : "Verified fact:";
-  const verifiedFactText = cleanTextForTts(question.verifiedFact[locale]);
+  const verifiedFactText = normalizeTextForTts(question.verifiedFact[locale], locale);
 
   const answerSpeech = `${answerIntro} ${explanationText} ${factPrefix} ${verifiedFactText}`;
 
@@ -117,16 +136,18 @@ function buildPackIntroSegment(
   if (locale === "es") {
     return {
       type: "speech",
-      text: cleanTextForTts(
+      text: normalizeTextForTts(
         `Simulador de audio ${track.title.es}. ${scopeLabel}. ${questionCount} preguntas de recuperación activa.`,
+        locale,
       ),
     };
   }
 
   return {
     type: "speech",
-    text: cleanTextForTts(
+    text: normalizeTextForTts(
       `Audio drill for ${track.title.en}. ${scopeLabel}. ${questionCount} active recall questions.`,
+      locale,
     ),
   };
 }

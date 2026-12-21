@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ DEFAULT_VOICES: dict[str, tuple[str, str]] = {
 DEFAULT_VOICES_DIR = ".piper-voices"
 DEFAULT_RATE = "+0%"
 DEFAULT_BITRATE = "96k"
+DEFAULT_EDGE_DELAY_SECONDS = 0.45
 AUDIO_SAMPLE_RATE = 44100
 AUDIO_CHANNELS = 1
 CHIME_GAP_AFTER_SECONDS = 0.25
@@ -33,7 +35,10 @@ BETWEEN_DOMAINS_PAUSE_SECONDS = 2
 MAX_DOWNLOAD_RETRIES = 3
 DOWNLOAD_TIMEOUT_SECONDS = 120
 EDGE_TTS_TIMEOUT_SECONDS = 30
-MAX_EDGE_RETRIES = 4
+MAX_EDGE_RETRIES = 7
+EDGE_BACKOFF_SCHEDULE = (2, 5, 10, 20, 30, 45)
+MIN_EDGE_MP3_BYTES = 128
+MIN_RESUME_MP3_BYTES = 10 * 1024
 USER_AGENT = "cert-sim-audio-builder/0.5.0 (+https://github.com/caceresmynor/cert-sim)"
 
 
@@ -343,10 +348,13 @@ def create_piper_synthesizer(
 def create_edge_synthesizer(
     voice_name: str,
     rate: str,
+    edge_delay: float = DEFAULT_EDGE_DELAY_SECONDS,
 ) -> Callable[[str, Path, Path], None]:
-    """Lazily import edge_tts/asyncio and return a segment synthesizer writing 44.1 kHz WAV."""
+    """Lazily import edge_tts/asyncio and return a resilient segment synthesizer writing 44.1 kHz WAV."""
     import asyncio
     import edge_tts
+
+    has_completed_call = False
 
     async def _synthesize_once(text: str, raw_mp3_path: Path) -> None:
         communicator = edge_tts.Communicate(text=text, voice=voice_name, rate=rate)
@@ -354,25 +362,42 @@ def create_edge_synthesizer(
             communicator.save(str(raw_mp3_path)),
             timeout=EDGE_TTS_TIMEOUT_SECONDS,
         )
-        if not raw_mp3_path.exists() or raw_mp3_path.stat().st_size == 0:
-            raise RuntimeError(f"edge-tts produced empty output for {raw_mp3_path.name}")
+        if not raw_mp3_path.exists() or raw_mp3_path.stat().st_size < MIN_EDGE_MP3_BYTES:
+            size = raw_mp3_path.stat().st_size if raw_mp3_path.exists() else 0
+            raise RuntimeError(
+                f"edge-tts produced empty or truncated output ({size} bytes) for {raw_mp3_path.name}"
+            )
 
     def synthesize(text: str, tmp_dir: Path, dest_wav_path: Path) -> None:
+        nonlocal has_completed_call
+        if has_completed_call and edge_delay > 0:
+            pause = edge_delay + random.uniform(0.0, 0.25)
+            time.sleep(pause)
+
         raw_mp3 = tmp_dir / f"{dest_wav_path.stem}_raw.mp3"
         last_error: Exception | None = None
         try:
             for attempt in range(1, MAX_EDGE_RETRIES + 1):
                 try:
                     raw_mp3.unlink(missing_ok=True)
+                    dest_wav_path.unlink(missing_ok=True)
                     asyncio.run(_synthesize_once(text, raw_mp3))
                     convert_to_wav(raw_mp3, dest_wav_path)
+                    if not dest_wav_path.exists() or dest_wav_path.stat().st_size <= 44:
+                        raise RuntimeError(
+                            f"Decoded WAV output was empty or truncated for {dest_wav_path.name}"
+                        )
+                    has_completed_call = True
                     return
                 except Exception as exc:  # noqa: BLE001
                     last_error = exc
                     if attempt < MAX_EDGE_RETRIES:
-                        backoff = min(2 * attempt, 8)
+                        base_backoff = EDGE_BACKOFF_SCHEDULE[
+                            min(attempt - 1, len(EDGE_BACKOFF_SCHEDULE) - 1)
+                        ]
+                        backoff = base_backoff + random.uniform(0.0, 1.5)
                         print(
-                            f"  [retry {attempt}/{MAX_EDGE_RETRIES}] edge-tts error ({exc}); waiting {backoff}s...",
+                            f"  [retry {attempt}/{MAX_EDGE_RETRIES}] edge-tts error ({exc}); waiting {backoff:.1f}s...",
                             file=sys.stderr,
                             flush=True,
                         )
@@ -482,6 +507,8 @@ def main(args: argparse.Namespace) -> int:
     exam_filter: str = args.exam
     rate: str = args.rate
     bitrate: str = args.bitrate
+    edge_delay: float = max(0.0, float(args.edge_delay))
+    resume: bool = bool(args.resume)
     no_chime: bool = bool(args.no_chime)
 
     manifest_path = Path(args.manifest)
@@ -515,6 +542,7 @@ def main(args: argparse.Namespace) -> int:
         packs_by_locale.setdefault(locale, []).append(pack)
 
     total_written = 0
+    total_reused = 0
     with tempfile.TemporaryDirectory(prefix="cert_sim_chime_") as chime_tmp:
         chime_wav_path: Path | None = None
         if not no_chime:
@@ -525,14 +553,24 @@ def main(args: argparse.Namespace) -> int:
         for locale, locale_packs in packs_by_locale.items():
             voice_name = voice_es if locale == "es" else voice_en
             print(
-                f"\n=== Locale: {locale.upper()} (engine: {engine}, voice: {voice_name}, rate: {rate}, bitrate: {bitrate}, exam: {exam_filter}) ===",
+                f"\n=== Locale: {locale.upper()} (engine: {engine}, voice: {voice_name}, rate: {rate}, bitrate: {bitrate}, edge_delay: {edge_delay:.2f}s, resume: {'on' if resume else 'off'}, exam: {exam_filter}) ===",
                 flush=True,
             )
 
-            if engine == "piper":
-                synthesize_segment = create_piper_synthesizer(voice_name, voices_dir)
-            else:
-                synthesize_segment = create_edge_synthesizer(voice_name, rate=rate)
+            synthesizer: Callable[[str, Path, Path], None] | None = None
+
+            def get_synthesizer() -> Callable[[str, Path, Path], None]:
+                nonlocal synthesizer
+                if synthesizer is None:
+                    if engine == "piper":
+                        synthesizer = create_piper_synthesizer(voice_name, voices_dir)
+                    else:
+                        synthesizer = create_edge_synthesizer(
+                            voice_name,
+                            rate=rate,
+                            edge_delay=edge_delay,
+                        )
+                return synthesizer
 
             domain_packs = sorted(
                 [p for p in locale_packs if p.get("scope") == "domain"],
@@ -544,9 +582,24 @@ def main(args: argparse.Namespace) -> int:
 
             generated_domain_paths: list[Path] = []
             for domain_pack in domain_packs:
+                existing_domain_mp3 = out_dir / domain_pack["filename"]
+                if (
+                    resume
+                    and existing_domain_mp3.exists()
+                    and existing_domain_mp3.stat().st_size >= MIN_RESUME_MP3_BYTES
+                ):
+                    size_kb = existing_domain_mp3.stat().st_size / 1024
+                    print(
+                        f"[resume] Skipping existing {existing_domain_mp3.name} ({size_kb:.1f} KiB)",
+                        flush=True,
+                    )
+                    generated_domain_paths.append(existing_domain_mp3)
+                    total_reused += 1
+                    continue
+
                 domain_mp3 = build_pack_from_tts(
                     domain_pack,
-                    synthesize_segment,
+                    get_synthesizer(),
                     voice_name,
                     engine,
                     out_dir,
@@ -575,7 +628,7 @@ def main(args: argparse.Namespace) -> int:
                 else:
                     build_pack_from_tts(
                         exam_pack,
-                        synthesize_segment,
+                        get_synthesizer(),
                         voice_name,
                         engine,
                         out_dir,
@@ -585,7 +638,7 @@ def main(args: argparse.Namespace) -> int:
                 total_written += 1
 
     print(
-        f"\nCompleted synthesis of {total_written} mastered MP3 pack(s) in {out_dir}.",
+        f"\nCompleted: wrote {total_written} MP3 pack(s), reused {total_reused} existing domain pack(s) in {out_dir}.",
         flush=True,
     )
     return 0
@@ -616,6 +669,17 @@ def parse_args() -> argparse.Namespace:
         "--bitrate",
         default=DEFAULT_BITRATE,
         help=f"CBR mono MP3 bitrate (default: {DEFAULT_BITRATE})",
+    )
+    parser.add_argument(
+        "--edge-delay",
+        type=float,
+        default=DEFAULT_EDGE_DELAY_SECONDS,
+        help=f"Base pacing delay in seconds between edge-tts requests (+0..0.25s jitter, default: {DEFAULT_EDGE_DELAY_SECONDS})",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip existing valid domain MP3 packs (>= 10 KiB) in --out-dir and reuse them for exam concatenation",
     )
     parser.add_argument(
         "--no-chime",

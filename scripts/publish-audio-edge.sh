@@ -10,7 +10,9 @@ VOICE_EN="en-US-AndrewNeural"
 VOICE_ES="es-US-AlonsoNeural"
 RATE="+0%"
 BITRATE="96k"
+EDGE_DELAY="0.45"
 NO_CHIME="false"
+FORCE="false"
 NO_UPLOAD="false"
 MANIFEST_PATH="dist-audio/manifest.json"
 OUT_DIR="dist-audio"
@@ -31,9 +33,16 @@ Options:
   --voice-es <name>       edge-tts Spanish voice (default: es-US-AlonsoNeural)
   --rate <percent>        edge-tts speech rate (default: +0%, e.g. -5%, +5%)
   --bitrate <rate>        CBR mono MP3 bitrate (default: 96k)
+  --edge-delay <seconds>  Pacing delay between edge-tts calls (default: 0.45)
+  --force                 Delete existing MP3 packs for this run and rebuild from scratch
   --no-chime              Disable synthetic active-recall chime cue
   --no-upload             Build MP3 files locally without publishing to GitHub Release
   -h, --help              Show this help message
+
+Note:
+  Resume mode is enabled by default. If a run is interrupted by a transient
+  edge-tts 'close code 1006' error, simply re-run the exact same command to
+  continue from the pending domain pack. Use --force to regenerate from scratch.
 EOF
 }
 
@@ -111,6 +120,18 @@ while [[ $# -gt 0 ]]; do
       BITRATE="${1#*=}"
       shift
       ;;
+    --edge-delay)
+      EDGE_DELAY="${2:-}"
+      shift 2
+      ;;
+    --edge-delay=*)
+      EDGE_DELAY="${1#*=}"
+      shift
+      ;;
+    --force)
+      FORCE="true"
+      shift
+      ;;
     --no-chime)
       NO_CHIME="true"
       shift
@@ -167,7 +188,14 @@ if [[ -z "${ESBUILD_BINARY_PATH:-}" ]]; then
   fi
 fi
 
-rm -f "${OUT_DIR}"/*.mp3
+if [[ "$FORCE" == "true" ]]; then
+  echo "==> --force enabled: clearing existing MP3 packs in ${OUT_DIR}/ for ${TRACK} (lang=${LANG_MODE})"
+  if [[ "$LANG_MODE" == "both" ]]; then
+    rm -f "${OUT_DIR}/${TRACK}"-*.mp3
+  else
+    rm -f "${OUT_DIR}/${TRACK}-${LANG_MODE}"-*.mp3
+  fi
+fi
 
 echo "==> Exporting audio manifest (${TRACK}, lang=${LANG_MODE}, exam=${EXAM_SET}, pause=${PAUSE_SECONDS}s, includeCode=${INCLUDE_CODE})"
 npm run export:audio-manifest -- \
@@ -183,16 +211,20 @@ BUILD_ARGS=(
   --exam "${EXAM_SET}"
   --rate "${RATE}"
   --bitrate "${BITRATE}"
+  --edge-delay "${EDGE_DELAY}"
   --manifest "${MANIFEST_PATH}"
   --out-dir "${OUT_DIR}"
   --voice-en "${VOICE_EN}"
   --voice-es "${VOICE_ES}"
 )
+if [[ "$FORCE" != "true" ]]; then
+  BUILD_ARGS+=(--resume)
+fi
 if [[ "$NO_CHIME" == "true" ]]; then
   BUILD_ARGS+=(--no-chime)
 fi
 
-echo "==> Synthesizing & mastering MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES}, rate=${RATE}, bitrate=${BITRATE}, exam=${EXAM_SET})"
+echo "==> Synthesizing & mastering MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES}, rate=${RATE}, bitrate=${BITRATE}, edgeDelay=${EDGE_DELAY}s, resume=$([[ "$FORCE" == "true" ]] && echo off || echo on), exam=${EXAM_SET})"
 python3 -u scripts/build-audio-mp3.py "${BUILD_ARGS[@]}"
 
 if [[ "$NO_UPLOAD" == "true" ]]; then
