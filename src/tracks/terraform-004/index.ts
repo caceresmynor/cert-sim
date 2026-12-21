@@ -22,6 +22,8 @@ export const terraform004Track: CertificationTrack = {
   examDurationMinutes: 60,
   passingScorePercent: 70,
   allowedDocPrefixes: [...TERRAFORM_004_ALLOWED_DOC_PREFIXES],
+  audioReleaseBaseUrl:
+    "https://github.com/caceresmynor/cert-sim/releases/download/audio-latest",
   domains: [...TERRAFORM_004_DOMAINS],
   questions: [...TERRAFORM_004_QUESTIONS],
 };

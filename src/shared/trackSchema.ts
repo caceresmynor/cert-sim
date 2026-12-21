@@ -194,6 +194,7 @@ export const certificationTrackSchema = z
     examDurationMinutes: z.number().int().positive(),
     passingScorePercent: z.number().int().min(1).max(100),
     allowedDocPrefixes: z.array(httpsPrefixSchema).min(1),
+    audioReleaseBaseUrl: httpsUrlSchema.optional(),
     domains: z.array(examDomainSchema).min(1),
     questions: z.array(examQuestionSchema).min(1),
   })

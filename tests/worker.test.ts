@@ -15,7 +15,7 @@ describe("In-memory Hono Worker API", () => {
     expect(payload).toEqual({
       status: "ok",
       service: "cert-sim",
-      version: "0.3.0",
+      version: "0.4.0",
       tracks: ["terraform-004"],
     });
 

@@ -118,13 +118,28 @@ npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terrafor
 
 ---
 
+## Audio Drill MP3 Packs (`ES` / `EN`)
+
+`cert-sim` includes a pure-language (`es` and `en`) active-recall **Audio Drill MP3** pipeline designed for screen-free study:
+
+- **UI downloads:** Practice mode and Exam Coverage expose direct `<a target="_blank" rel="noopener noreferrer">` links to GitHub Release `audio-latest` (`<trackId>-<locale>-all.mp3` and `<trackId>-<locale>-domain-0N.mp3`) with zero runtime `fetch` calls.
+- **Active-recall structure:** Each question reads the prompt and options, inserts a real silence pause (default `5 s`), and then announces the correct answer, full explanation, and verified fact. Questions with long HCL `codeSnippet` blocks are excluded by default (`--include-code=false`).
+- **Automated synthesis:** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`) to run `npm run export:audio-manifest`, synthesize mono `64k / 24kHz` MP3 packs via `scripts/build-audio-mp3.py` (`edge-tts` + `ffmpeg`), upload artifacts, and publish directly to the `audio-latest` GitHub Release.
+
+```bash
+# Dry-run manifest generation locally (no TTS or network required)
+npm run export:audio-manifest -- --track=terraform-004 --lang=both --pause=5 --include-code=false --out=dist-audio/manifest.json
+```
+
+---
+
 ## Roadmap (Phases 1–4)
 
 - **Phase 1 (`v0.1.0` — Shipped):** Multi-track anti-hallucination schema, Terraform Associate (004) on Terraform 1.12 (8 domains, 16 verified free questions), bilingual `ES / EN` + per-question official language toggle, Exam Coverage view, Udemy CSV exporter, and Cloudflare Workers deployment baseline.
 - **Phase 2A (`v0.2.0` — Shipped):** Timed Exam Mode (`60 min` countdown, pause curtain, auto-submit), mark-for-review flags, interactive 4-state question navigator with quick filters, `PASS / FAIL` verdict & 8-domain diagnostic breakdown, filtered post-exam review, and one-click *"Practice missed questions"* flow.
-- **Phase 2B (`v0.3.0` — Current):** Automated Spanish editorial linter in `verify:bank`, modular per-domain question architecture (`questions/domain1..8.ts`), polished seed explanations, and expanded verified bank of **40 Terraform Associate (004) questions (5 per domain)** with 100% HTTP `200 OK` official docs verification.
-- **Phase 3 (`v0.4.0`):** Additional certification tracks (e.g., Kubernetes / Cloud / Security) leveraging the multi-track registry and automated link verification CI.
-- **Phase 4 (`v1.0.0`):** Optional `pro` tier unlock flow utilizing the existing `accessTier: 'free' | 'pro'` schema contract while preserving Zero-PII practice mode.
+- **Phase 2B (`v0.3.0` — Shipped):** Automated Spanish editorial linter in `verify:bank`, modular per-domain question architecture (`questions/domain1..8.ts`), polished seed explanations, and expanded verified bank of **40 Terraform Associate (004) questions (5 per domain)** with 100% HTTP `200 OK` official docs verification.
+- **Phase 3 (`v0.4.0` — Current):** Explicit domain question-count labels, safe `<InlineCodeText>` rendering without raw backticks, defensive Zero-PII `localStorage` persistence for active exam sessions, and automated pure `ES` / `EN` **Audio Drill MP3** generation & UI download links via GitHub Releases (`audio-latest`).
+- **Phase 4 (`v1.0.0`):** Additional certification tracks and optional `pro` tier unlock flow utilizing the existing `accessTier: 'free' | 'pro'` schema contract while preserving Zero-PII practice mode.
 
 ---
 
