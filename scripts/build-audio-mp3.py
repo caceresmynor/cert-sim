@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes Audio Drill MP3 packs from dist-audio/manifest.json using Piper TTS and ffmpeg."""
+"""Synthesizes Audio Drill MP3 packs from dist-audio/manifest.json using Piper TTS or edge-tts and ffmpeg."""
 
 from __future__ import annotations
 
@@ -14,17 +14,20 @@ import urllib.error
 import urllib.request
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from piper_tts import PiperVoice
-
-DEFAULT_VOICE_EN = "en_US-lessac-medium"
-DEFAULT_VOICE_ES = "es_MX-ald-medium"
+DEFAULT_ENGINE = "piper"
+DEFAULT_VOICES: dict[str, tuple[str, str]] = {
+    "piper": ("en_US-lessac-medium", "es_MX-ald-medium"),
+    "edge": ("en-US-AndrewNeural", "es-MX-JorgeNeural"),
+}
 DEFAULT_VOICES_DIR = ".piper-voices"
 PIPER_HF_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 BETWEEN_DOMAINS_PAUSE_SECONDS = 2
 MAX_DOWNLOAD_RETRIES = 3
 DOWNLOAD_TIMEOUT_SECONDS = 120
+EDGE_TTS_TIMEOUT_SECONDS = 30
+MAX_EDGE_RETRIES = 4
 USER_AGENT = "cert-sim-audio-builder/0.4.0 (+https://github.com/caceresmynor/cert-sim)"
 
 
@@ -130,22 +133,11 @@ def run_ffmpeg(args: list[str]) -> None:
         raise RuntimeError(f"ffmpeg failed ({result.returncode}): {result.stderr.strip()}")
 
 
-def synthesize_to_mono_mp3(
-    voice: PiperVoice,
-    text: str,
-    raw_wav_path: Path,
-    dest_mp3_path: Path,
-) -> None:
-    with wave.open(str(raw_wav_path), "wb") as wav_file:
-        voice.synthesize_wav(text, wav_file)
-
-    if not raw_wav_path.exists() or raw_wav_path.stat().st_size <= 44:
-        raise RuntimeError(f"Piper produced empty WAV output for {dest_mp3_path.name}")
-
+def normalize_to_mono_mp3(source_path: Path, dest_mp3_path: Path) -> None:
     run_ffmpeg(
         [
             "-i",
-            str(raw_wav_path),
+            str(source_path),
             "-ac",
             "1",
             "-ar",
@@ -206,17 +198,88 @@ def concat_mp3_segments(segment_paths: list[Path], output_path: Path, tmp_dir: P
     )
 
 
+def create_piper_synthesizer(
+    voice_name: str,
+    voices_dir: Path,
+) -> Callable[[str, Path, Path], None]:
+    """Lazily import piper_tts and return a segment synthesizer callable."""
+    from piper_tts import PiperVoice
+
+    onnx_path, config_path = ensure_voice_model(voice_name, voices_dir)
+    print(f"Loading Piper model {onnx_path.name}...", flush=True)
+    voice = PiperVoice.load(str(onnx_path), config_path=str(config_path))
+
+    def synthesize(text: str, tmp_dir: Path, dest_mp3_path: Path) -> None:
+        raw_wav = tmp_dir / f"{dest_mp3_path.stem}.wav"
+        try:
+            with wave.open(str(raw_wav), "wb") as wav_file:
+                voice.synthesize_wav(text, wav_file)
+            if not raw_wav.exists() or raw_wav.stat().st_size <= 44:
+                raise RuntimeError(f"Piper produced empty WAV output for {dest_mp3_path.name}")
+            normalize_to_mono_mp3(raw_wav, dest_mp3_path)
+        finally:
+            raw_wav.unlink(missing_ok=True)
+
+    return synthesize
+
+
+def create_edge_synthesizer(
+    voice_name: str,
+) -> Callable[[str, Path, Path], None]:
+    """Lazily import edge_tts/asyncio and return a segment synthesizer with timeout and retries."""
+    import asyncio
+    import edge_tts
+
+    async def _synthesize_once(text: str, raw_mp3_path: Path) -> None:
+        communicator = edge_tts.Communicate(text=text, voice=voice_name)
+        await asyncio.wait_for(
+            communicator.save(str(raw_mp3_path)),
+            timeout=EDGE_TTS_TIMEOUT_SECONDS,
+        )
+        if not raw_mp3_path.exists() or raw_mp3_path.stat().st_size == 0:
+            raise RuntimeError(f"edge-tts produced empty output for {raw_mp3_path.name}")
+
+    def synthesize(text: str, tmp_dir: Path, dest_mp3_path: Path) -> None:
+        raw_mp3 = tmp_dir / f"{dest_mp3_path.stem}_raw.mp3"
+        last_error: Exception | None = None
+        try:
+            for attempt in range(1, MAX_EDGE_RETRIES + 1):
+                try:
+                    raw_mp3.unlink(missing_ok=True)
+                    asyncio.run(_synthesize_once(text, raw_mp3))
+                    normalize_to_mono_mp3(raw_mp3, dest_mp3_path)
+                    return
+                except Exception as exc:  # noqa: BLE001
+                    last_error = exc
+                    if attempt < MAX_EDGE_RETRIES:
+                        backoff = min(2 * attempt, 8)
+                        print(
+                            f"  [retry {attempt}/{MAX_EDGE_RETRIES}] edge-tts error ({exc}); waiting {backoff}s...",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                        time.sleep(backoff)
+            raise RuntimeError(
+                f"edge-tts failed for {dest_mp3_path.name} after {MAX_EDGE_RETRIES} attempts: {last_error}"
+            )
+        finally:
+            raw_mp3.unlink(missing_ok=True)
+
+    return synthesize
+
+
 def build_pack_from_tts(
     pack: dict[str, Any],
-    voice: PiperVoice,
+    synthesize_segment: Callable[[str, Path, Path], None],
     voice_name: str,
+    engine: str,
     out_dir: Path,
 ) -> Path:
     filename: str = pack["filename"]
     segments: list[dict[str, Any]] = pack["segments"]
 
     print(
-        f"Building {filename} ({pack['questionCount']} questions, {len(segments)} segments, voice={voice_name})...",
+        f"Building {filename} ({pack['questionCount']} questions, {len(segments)} segments, engine={engine}, voice={voice_name})...",
         flush=True,
     )
 
@@ -235,10 +298,8 @@ def build_pack_from_tts(
                     silence_cache[seconds] = silence_path
                 ordered_parts.append(silence_cache[seconds])
             elif seg_type == "speech":
-                raw_wav = tmp_dir / f"seg_{idx:04d}.wav"
                 norm_mp3 = tmp_dir / f"seg_{idx:04d}.mp3"
-                synthesize_to_mono_mp3(voice, segment["text"], raw_wav, norm_mp3)
-                raw_wav.unlink(missing_ok=True)
+                synthesize_segment(segment["text"], tmp_dir, norm_mp3)
                 ordered_parts.append(norm_mp3)
             else:
                 raise ValueError(f"Unsupported segment type: {seg_type}")
@@ -287,6 +348,11 @@ def domain_sort_key(pack: dict[str, Any]) -> tuple[int, str]:
 
 
 def main(args: argparse.Namespace) -> int:
+    engine: str = args.engine
+    default_voice_en, default_voice_es = DEFAULT_VOICES[engine]
+    voice_en = args.voice_en or default_voice_en
+    voice_es = args.voice_es or default_voice_es
+
     manifest_path = Path(args.manifest)
     out_dir = Path(args.out_dir)
     voices_dir = Path(args.voices_dir)
@@ -310,11 +376,16 @@ def main(args: argparse.Namespace) -> int:
 
     total_written = 0
     for locale, locale_packs in packs_by_locale.items():
-        voice_name = args.voice_es if locale == "es" else args.voice_en
-        print(f"\n=== Locale: {locale.upper()} (voice: {voice_name}) ===", flush=True)
-        onnx_path, config_path = ensure_voice_model(voice_name, voices_dir)
-        print(f"Loading Piper model {onnx_path.name}...", flush=True)
-        voice = PiperVoice.load(str(onnx_path), config_path=str(config_path))
+        voice_name = voice_es if locale == "es" else voice_en
+        print(
+            f"\n=== Locale: {locale.upper()} (engine: {engine}, voice: {voice_name}) ===",
+            flush=True,
+        )
+
+        if engine == "piper":
+            synthesize_segment = create_piper_synthesizer(voice_name, voices_dir)
+        else:
+            synthesize_segment = create_edge_synthesizer(voice_name)
 
         domain_packs = sorted(
             [p for p in locale_packs if p.get("scope") == "domain"],
@@ -324,7 +395,13 @@ def main(args: argparse.Namespace) -> int:
 
         generated_domain_paths: list[Path] = []
         for domain_pack in domain_packs:
-            domain_mp3 = build_pack_from_tts(domain_pack, voice, voice_name, out_dir)
+            domain_mp3 = build_pack_from_tts(
+                domain_pack,
+                synthesize_segment,
+                voice_name,
+                engine,
+                out_dir,
+            )
             generated_domain_paths.append(domain_mp3)
             total_written += 1
 
@@ -336,7 +413,13 @@ def main(args: argparse.Namespace) -> int:
                     out_dir,
                 )
             else:
-                build_pack_from_tts(all_pack, voice, voice_name, out_dir)
+                build_pack_from_tts(
+                    all_pack,
+                    synthesize_segment,
+                    voice_name,
+                    engine,
+                    out_dir,
+                )
             total_written += 1
 
     print(
@@ -348,7 +431,13 @@ def main(args: argparse.Namespace) -> int:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Synthesize cert-sim Audio Drill MP3 files from manifest JSON using Piper TTS."
+        description="Synthesize cert-sim Audio Drill MP3 files from manifest JSON using Piper TTS or edge-tts."
+    )
+    parser.add_argument(
+        "--engine",
+        choices=("piper", "edge"),
+        default=DEFAULT_ENGINE,
+        help="TTS engine to use: 'piper' (offline CPU, default) or 'edge' (neural cloud voices)",
     )
     parser.add_argument(
         "--manifest",
@@ -367,13 +456,13 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--voice-en",
-        default=DEFAULT_VOICE_EN,
-        help=f"Piper voice for English packs (default: {DEFAULT_VOICE_EN})",
+        default=None,
+        help="English voice name (default: en_US-lessac-medium for piper, en-US-AndrewNeural for edge)",
     )
     parser.add_argument(
         "--voice-es",
-        default=DEFAULT_VOICE_ES,
-        help=f"Piper voice for Spanish packs (default: {DEFAULT_VOICE_ES})",
+        default=None,
+        help="Spanish voice name (default: es_MX-ald-medium for piper, es-MX-JorgeNeural for edge)",
     )
     return parser.parse_args()
 
