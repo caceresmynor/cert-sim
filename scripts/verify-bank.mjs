@@ -1,4 +1,5 @@
 import { MESSAGES } from "../src/i18n/messages.ts";
+import { lintTrackBankEditorial } from "../src/shared/editorialLinter.ts";
 import { validateTrackBank } from "../src/shared/trackSchema.ts";
 import { TRACKS } from "../src/tracks/registry.ts";
 
@@ -9,6 +10,11 @@ const esKeys = Object.keys(MESSAGES.es).sort();
 const enKeys = Object.keys(MESSAGES.en).sort();
 if (esKeys.length !== enKeys.length || esKeys.some((key, index) => key !== enKeys[index])) {
   errors.push("i18n MESSAGES parity mismatch between 'es' and 'en'.");
+}
+
+const editorialViolations = lintTrackBankEditorial(TRACKS);
+for (const violation of editorialViolations) {
+  errors.push(`[editorial:${violation.rule}] ${violation.message}`);
 }
 
 if (errors.length > 0 || !report.ok) {
@@ -25,4 +31,5 @@ for (const summary of report.trackSummaries) {
     `  - ${summary.trackId}: ${summary.questionCount} verified questions across ${summary.coveredDomains}/${summary.domainCount} domains (${summary.uniqueDocUrlCount} unique official doc URLs)`,
   );
 }
+console.log(`  - editorial linter: 0 violations`);
 console.log(`  - i18n dictionary: ${enKeys.length} keys with 100% EN/ES parity`);

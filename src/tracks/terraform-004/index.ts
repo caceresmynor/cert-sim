@@ -3,7 +3,7 @@ import {
   TERRAFORM_004_ALLOWED_DOC_PREFIXES,
   TERRAFORM_004_DOMAINS,
 } from "./blueprint.ts";
-import { TERRAFORM_004_SEED_QUESTIONS } from "./seedQuestions.ts";
+import { TERRAFORM_004_QUESTIONS } from "./questions/index.ts";
 
 export const terraform004Track: CertificationTrack = {
   id: "terraform-004",
@@ -23,5 +23,5 @@ export const terraform004Track: CertificationTrack = {
   passingScorePercent: 70,
   allowedDocPrefixes: [...TERRAFORM_004_ALLOWED_DOC_PREFIXES],
   domains: [...TERRAFORM_004_DOMAINS],
-  questions: [...TERRAFORM_004_SEED_QUESTIONS],
+  questions: [...TERRAFORM_004_QUESTIONS],
 };

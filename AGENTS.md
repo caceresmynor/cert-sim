@@ -21,9 +21,13 @@ Este documento define la arquitectura, reglas de seguridad, disciplina anti-aluc
 - **Cero preguntas sin respaldo oficial:** cada `ExamQuestion` debe citar una `officialDocUrl` real que pertenezca a `track.allowedDocPrefixes` (lista blanca HTTPS obligatoria) y un `objectiveId` existente en el blueprint del track.
 - **Cero URLs inventadas:** cada URL oficial declarada en `blueprint.ts` y `seedQuestions.ts` debe pasar la verificación de esquema (`npm run verify:bank`) y auditoría HTTP `200 OK` (`npm run verify:links`).
 
-### 2.2 Regla Editorial English-First
+### 2.2 Regla Editorial English-First y Redacción Natural en Español
 - **Redacta siempre primero en inglés técnico natural** (`en`), alineado fielmente a la terminología real de HashiCorp (o del proveedor del track correspondiente): enunciado (`prompt`), opciones (`options`), hecho verificado (`verifiedFact`) y explicación (`explanation`).
-- **Traduce al español (`es`) con precisión técnica**, sin sobre-traducir términos oficiales del ecosistema ni comandos CLI. Mantener en su forma técnica estándar términos como: `state`, `backend`, `provider`, `workspace`, `drift`, `lifecycle`, `ephemeral`, `write-only`, bloques HCL (`moved`, `removed`, `import`, `check`, `cloud`, `required_providers`, `variable`, `output`, `data`, `resource`, `module`) y comandos CLI (`terraform init`, `terraform plan`, `terraform apply`, `terraform state`, `TF_LOG`, etc.).
+- **Traduce al español (`es`) con precisión técnica**, sin sobre-traducir términos oficiales del ecosistema ni comandos CLI. Mantener en su forma técnica estándar términos como: `state`, `backend`, `provider`, `workspace`, `drift`, `lifecycle`, `ephemeral`, `write-only`, `plan`, `apply`, bloques HCL (`moved`, `removed`, `import`, `check`, `cloud`, `required_providers`, `variable`, `output`, `data`, `resource`, `module`) y comandos CLI (`terraform init`, `terraform plan`, `terraform apply`, `terraform state`, `TF_LOG`, etc.).
+- **Redacción natural en español (sin calcos literales del inglés):**
+  - En preguntas `true-false`, **jamás** usar calcos literales como `"Falso es correcto"`, `"Verdadero es correcto"`, `"Falso es incorrecto"` o `"Verdadero es incorrecto"`. Usar redacción natural como `"La respuesta correcta es Falso:"` o `"La respuesta correcta es Verdadero:"` y explicar claramente por qué la afirmación es falsa o verdadera.
+  - Respetar concordancia de género (`"La opción A es correcta"`, nunca `"Opción A es correcto"` ni `"Opción B es incorrecto"`).
+  - Estas reglas se aplican de forma automática en `npm run verify:bank` mediante el linter editorial (`src/shared/editorialLinter.ts`).
 - Cada explicación (`explanation`) debe justificar explícitamente **por qué la opción o conjunto de opciones correctas es válido** y **por qué cada distractor es incorrecto**.
 
 ---

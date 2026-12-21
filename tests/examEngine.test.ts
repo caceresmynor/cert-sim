@@ -158,23 +158,23 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     );
 
     expect(report.domainBreakdown).toHaveLength(8);
-    expect(report.correctCount).toBe(12);
-    expect(report.totalQuestions).toBe(16);
+    expect(report.correctCount).toBe(30);
+    expect(report.totalQuestions).toBe(40);
     expect(report.scorePercent).toBe(75);
     expect(report.passed).toBe(true);
     expect(report.elapsedSeconds).toBe(640);
-    expect(report.avgSecondsPerQuestion).toBe(40);
-    expect(report.flaggedCount).toBe(4);
-    expect(report.incorrectQuestionIds).toHaveLength(4);
+    expect(report.avgSecondsPerQuestion).toBe(16);
+    expect(report.flaggedCount).toBe(10);
+    expect(report.incorrectQuestionIds).toHaveLength(10);
 
     for (const domainDiag of report.domainBreakdown) {
-      expect(domainDiag.total).toBe(2);
+      expect(domainDiag.total).toBe(5);
       if (failDomains.has(domainDiag.domainId)) {
         expect(domainDiag.correct).toBe(0);
         expect(domainDiag.percent).toBe(0);
         expect(domainDiag.needsReview).toBe(true);
       } else {
-        expect(domainDiag.correct).toBe(2);
+        expect(domainDiag.correct).toBe(5);
         expect(domainDiag.percent).toBe(100);
         expect(domainDiag.needsReview).toBe(false);
       }
@@ -205,10 +205,10 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     );
 
     expect(progress).toEqual({
-      totalQuestions: 16,
+      totalQuestions: 40,
       answeredCount: 2,
       flaggedCount: 2,
-      unansweredCount: 14,
+      unansweredCount: 38,
     });
 
     expect(formatTimer(3600)).toBe("60:00");
