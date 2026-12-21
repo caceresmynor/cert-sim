@@ -1,49 +1,126 @@
 #!/usr/bin/env python3
-"""Synthesizes Audio Drill MP3 packs from dist-audio/manifest.json using edge-tts and ffmpeg."""
+"""Synthesizes Audio Drill MP3 packs from dist-audio/manifest.json using Piper TTS and ffmpeg."""
 
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
+import wave
 from pathlib import Path
 from typing import Any
 
-import edge_tts
+from piper_tts import PiperVoice
 
-DEFAULT_VOICE_EN = "en-US-AndrewNeural"
-DEFAULT_VOICE_ES = "es-MX-JorgeNeural"
-MAX_TTS_RETRIES = 4
+DEFAULT_VOICE_EN = "en_US-lessac-medium"
+DEFAULT_VOICE_ES = "es_MX-ald-medium"
+DEFAULT_VOICES_DIR = ".piper-voices"
+PIPER_HF_BASE_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+BETWEEN_DOMAINS_PAUSE_SECONDS = 2
+MAX_DOWNLOAD_RETRIES = 3
+DOWNLOAD_TIMEOUT_SECONDS = 120
+USER_AGENT = "cert-sim-audio-builder/0.4.0 (+https://github.com/caceresmynor/cert-sim)"
 
 
-async def synthesize_speech_with_retry(
-    text: str,
-    voice: str,
-    output_mp3: Path,
-    retries: int = MAX_TTS_RETRIES,
-) -> None:
+def build_voice_urls(voice_name: str) -> tuple[str, str]:
+    """Build Hugging Face download URLs for a rhasspy/piper-voices model."""
+    parts = voice_name.strip().split("-")
+    if len(parts) < 3 or "_" not in parts[0]:
+        raise ValueError(
+            f"Invalid Piper voice name '{voice_name}'. Expected format like 'en_US-lessac-medium'."
+        )
+    lang_region = parts[0]
+    lang = lang_region.split("_", 1)[0]
+    quality = parts[-1]
+    name = "-".join(parts[1:-1])
+    base = f"{PIPER_HF_BASE_URL}/{lang}/{lang_region}/{name}/{quality}/{voice_name}"
+    return f"{base}.onnx", f"{base}.onnx.json"
+
+
+def is_valid_json_file(path: Path) -> bool:
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    try:
+        json.loads(path.read_text(encoding="utf-8"))
+        return True
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def download_file_atomic(url: str, dest_path: Path, expect_json: bool = False) -> None:
+    """Download a file with retries, integrity check, and atomic rename."""
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    part_path = dest_path.with_name(f"{dest_path.name}.part")
     last_error: Exception | None = None
-    for attempt in range(1, retries + 1):
+
+    for attempt in range(1, MAX_DOWNLOAD_RETRIES + 1):
         try:
-            communicator = edge_tts.Communicate(text=text, voice=voice)
-            await communicator.save(str(output_mp3))
-            if output_mp3.exists() and output_mp3.stat().st_size > 0:
-                return
-            raise RuntimeError(f"edge-tts produced empty output for {output_mp3.name}")
-        except Exception as exc:  # noqa: BLE001
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT_SECONDS) as resp:
+                expected_len_header = resp.headers.get("Content-Length")
+                expected_len = int(expected_len_header) if expected_len_header else None
+                bytes_written = 0
+                with part_path.open("wb") as out_file:
+                    while True:
+                        chunk = resp.read(1024 * 256)
+                        if not chunk:
+                            break
+                        out_file.write(chunk)
+                        bytes_written += len(chunk)
+
+            if bytes_written == 0:
+                raise RuntimeError(f"Downloaded 0 bytes from {url}")
+            if expected_len is not None and bytes_written != expected_len:
+                raise RuntimeError(
+                    f"Incomplete download from {url}: got {bytes_written} bytes, expected {expected_len}"
+                )
+            if expect_json and not is_valid_json_file(part_path):
+                raise RuntimeError(f"Downloaded invalid JSON from {url}")
+
+            os.replace(part_path, dest_path)
+            size_mb = bytes_written / (1024 * 1024)
+            print(f"  [downloaded] {dest_path.name} ({size_mb:.2f} MiB)", flush=True)
+            return
+        except (OSError, urllib.error.URLError, RuntimeError, ValueError) as exc:
             last_error = exc
-            if attempt < retries:
-                backoff = min(2 * attempt, 8)
+            if part_path.exists():
+                part_path.unlink(missing_ok=True)
+            if attempt < MAX_DOWNLOAD_RETRIES:
+                backoff = 2 * attempt
                 print(
-                    f"  [retry {attempt}/{retries}] TTS error ({exc}); waiting {backoff}s...",
+                    f"  [retry {attempt}/{MAX_DOWNLOAD_RETRIES}] Download error for {dest_path.name}: {exc}; waiting {backoff}s...",
                     file=sys.stderr,
+                    flush=True,
                 )
                 time.sleep(backoff)
-    raise RuntimeError(f"Failed TTS synthesis after {retries} attempts: {last_error}")
+
+    raise RuntimeError(f"Failed to download {url} after {MAX_DOWNLOAD_RETRIES} attempts: {last_error}")
+
+
+def ensure_voice_model(voice_name: str, voices_dir: Path) -> tuple[Path, Path]:
+    """Ensure both .onnx and .onnx.json model files exist locally and are valid."""
+    voices_dir.mkdir(parents=True, exist_ok=True)
+    onnx_path = voices_dir / f"{voice_name}.onnx"
+    config_path = voices_dir / f"{voice_name}.onnx.json"
+    onnx_url, config_url = build_voice_urls(voice_name)
+
+    if onnx_path.exists() and onnx_path.stat().st_size > 0 and is_valid_json_file(config_path):
+        size_mb = onnx_path.stat().st_size / (1024 * 1024)
+        print(f"  [cache hit] {voice_name} ({size_mb:.2f} MiB)", flush=True)
+        return onnx_path, config_path
+
+    print(f"Downloading Piper voice model '{voice_name}' into {voices_dir}...", flush=True)
+    if not (onnx_path.exists() and onnx_path.stat().st_size > 0):
+        download_file_atomic(onnx_url, onnx_path, expect_json=False)
+    if not is_valid_json_file(config_path):
+        download_file_atomic(config_url, config_path, expect_json=True)
+    return onnx_path, config_path
 
 
 def run_ffmpeg(args: list[str]) -> None:
@@ -53,11 +130,22 @@ def run_ffmpeg(args: list[str]) -> None:
         raise RuntimeError(f"ffmpeg failed ({result.returncode}): {result.stderr.strip()}")
 
 
-def normalize_to_mono_mp3(source_path: Path, dest_path: Path) -> None:
+def synthesize_to_mono_mp3(
+    voice: PiperVoice,
+    text: str,
+    raw_wav_path: Path,
+    dest_mp3_path: Path,
+) -> None:
+    with wave.open(str(raw_wav_path), "wb") as wav_file:
+        voice.synthesize_wav(text, wav_file)
+
+    if not raw_wav_path.exists() or raw_wav_path.stat().st_size <= 44:
+        raise RuntimeError(f"Piper produced empty WAV output for {dest_mp3_path.name}")
+
     run_ffmpeg(
         [
             "-i",
-            str(source_path),
+            str(raw_wav_path),
             "-ac",
             "1",
             "-ar",
@@ -66,7 +154,7 @@ def normalize_to_mono_mp3(source_path: Path, dest_path: Path) -> None:
             "64k",
             "-codec:a",
             "libmp3lame",
-            str(dest_path),
+            str(dest_mp3_path),
         ]
     )
 
@@ -118,19 +206,18 @@ def concat_mp3_segments(segment_paths: list[Path], output_path: Path, tmp_dir: P
     )
 
 
-async def build_pack(
+def build_pack_from_tts(
     pack: dict[str, Any],
+    voice: PiperVoice,
+    voice_name: str,
     out_dir: Path,
-    voice_en: str,
-    voice_es: str,
 ) -> Path:
     filename: str = pack["filename"]
-    locale: str = pack["locale"]
     segments: list[dict[str, Any]] = pack["segments"]
-    voice = voice_es if locale == "es" else voice_en
 
     print(
-        f"Building {filename} ({pack['questionCount']} questions, {len(segments)} segments, voice={voice})..."
+        f"Building {filename} ({pack['questionCount']} questions, {len(segments)} segments, voice={voice_name})...",
+        flush=True,
     )
 
     with tempfile.TemporaryDirectory(prefix="cert_sim_audio_") as tmp:
@@ -148,46 +235,120 @@ async def build_pack(
                     silence_cache[seconds] = silence_path
                 ordered_parts.append(silence_cache[seconds])
             elif seg_type == "speech":
-                raw_path = tmp_dir / f"seg_{idx:04d}_raw.mp3"
-                norm_path = tmp_dir / f"seg_{idx:04d}.mp3"
-                await synthesize_speech_with_retry(segment["text"], voice, raw_path)
-                normalize_to_mono_mp3(raw_path, norm_path)
-                ordered_parts.append(norm_path)
+                raw_wav = tmp_dir / f"seg_{idx:04d}.wav"
+                norm_mp3 = tmp_dir / f"seg_{idx:04d}.mp3"
+                synthesize_to_mono_mp3(voice, segment["text"], raw_wav, norm_mp3)
+                raw_wav.unlink(missing_ok=True)
+                ordered_parts.append(norm_mp3)
             else:
                 raise ValueError(f"Unsupported segment type: {seg_type}")
 
         output_path = out_dir / filename
         concat_mp3_segments(ordered_parts, output_path, tmp_dir)
         size_kb = output_path.stat().st_size / 1024
-        print(f"  -> Wrote {output_path} ({size_kb:.1f} KiB)")
+        print(f"  -> Wrote {output_path} ({size_kb:.1f} KiB)", flush=True)
         return output_path
 
 
-async def main_async(args: argparse.Namespace) -> int:
+def build_all_pack_from_domains(
+    filename: str,
+    domain_mp3_paths: list[Path],
+    out_dir: Path,
+) -> Path:
+    """Concatenate already-synthesized domain MP3s with 2s silence between domains."""
+    print(
+        f"Concatenating {filename} from {len(domain_mp3_paths)} domain MP3 pack(s)...",
+        flush=True,
+    )
+    with tempfile.TemporaryDirectory(prefix="cert_sim_concat_") as tmp:
+        tmp_dir = Path(tmp)
+        gap_path = tmp_dir / f"silence_{BETWEEN_DOMAINS_PAUSE_SECONDS}s.mp3"
+        generate_silence_mp3(BETWEEN_DOMAINS_PAUSE_SECONDS, gap_path)
+
+        ordered_parts: list[Path] = []
+        for idx, domain_path in enumerate(domain_mp3_paths):
+            if idx > 0:
+                ordered_parts.append(gap_path)
+            ordered_parts.append(domain_path)
+
+        output_path = out_dir / filename
+        concat_mp3_segments(ordered_parts, output_path, tmp_dir)
+        size_kb = output_path.stat().st_size / 1024
+        print(f"  -> Wrote {output_path} ({size_kb:.1f} KiB)", flush=True)
+        return output_path
+
+
+def domain_sort_key(pack: dict[str, Any]) -> tuple[int, str]:
+    raw_code = str(pack.get("domainCode", ""))
+    try:
+        return (int(raw_code), pack.get("filename", ""))
+    except ValueError:
+        return (9999, pack.get("filename", ""))
+
+
+def main(args: argparse.Namespace) -> int:
     manifest_path = Path(args.manifest)
     out_dir = Path(args.out_dir)
+    voices_dir = Path(args.voices_dir)
 
     if not manifest_path.exists():
-        print(f"Manifest not found: {manifest_path}", file=sys.stderr)
+        print(f"Manifest not found: {manifest_path}", file=sys.stderr, flush=True)
         return 1
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     packs: list[dict[str, Any]] = manifest.get("packs", [])
     if not packs:
-        print("Manifest contains 0 packs; nothing to synthesize.", file=sys.stderr)
+        print("Manifest contains 0 packs; nothing to synthesize.", file=sys.stderr, flush=True)
         return 1
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for pack in packs:
-        await build_pack(pack, out_dir, args.voice_en, args.voice_es)
 
-    print(f"Completed synthesis of {len(packs)} MP3 pack(s) in {out_dir}.")
+    packs_by_locale: dict[str, list[dict[str, Any]]] = {}
+    for pack in packs:
+        locale = pack["locale"]
+        packs_by_locale.setdefault(locale, []).append(pack)
+
+    total_written = 0
+    for locale, locale_packs in packs_by_locale.items():
+        voice_name = args.voice_es if locale == "es" else args.voice_en
+        print(f"\n=== Locale: {locale.upper()} (voice: {voice_name}) ===", flush=True)
+        onnx_path, config_path = ensure_voice_model(voice_name, voices_dir)
+        print(f"Loading Piper model {onnx_path.name}...", flush=True)
+        voice = PiperVoice.load(str(onnx_path), config_path=str(config_path))
+
+        domain_packs = sorted(
+            [p for p in locale_packs if p.get("scope") == "domain"],
+            key=domain_sort_key,
+        )
+        all_packs = [p for p in locale_packs if p.get("scope") == "all"]
+
+        generated_domain_paths: list[Path] = []
+        for domain_pack in domain_packs:
+            domain_mp3 = build_pack_from_tts(domain_pack, voice, voice_name, out_dir)
+            generated_domain_paths.append(domain_mp3)
+            total_written += 1
+
+        for all_pack in all_packs:
+            if generated_domain_paths:
+                build_all_pack_from_domains(
+                    all_pack["filename"],
+                    generated_domain_paths,
+                    out_dir,
+                )
+            else:
+                build_pack_from_tts(all_pack, voice, voice_name, out_dir)
+            total_written += 1
+
+    print(
+        f"\nCompleted synthesis of {total_written} MP3 pack(s) in {out_dir}.",
+        flush=True,
+    )
     return 0
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Synthesize cert-sim Audio Drill MP3 files from manifest JSON."
+        description="Synthesize cert-sim Audio Drill MP3 files from manifest JSON using Piper TTS."
     )
     parser.add_argument(
         "--manifest",
@@ -200,17 +361,22 @@ def parse_args() -> argparse.Namespace:
         help="Directory to write generated MP3 files (default: dist-audio)",
     )
     parser.add_argument(
+        "--voices-dir",
+        default=DEFAULT_VOICES_DIR,
+        help=f"Directory to cache downloaded Piper voice models (default: {DEFAULT_VOICES_DIR})",
+    )
+    parser.add_argument(
         "--voice-en",
         default=DEFAULT_VOICE_EN,
-        help=f"edge-tts voice for English packs (default: {DEFAULT_VOICE_EN})",
+        help=f"Piper voice for English packs (default: {DEFAULT_VOICE_EN})",
     )
     parser.add_argument(
         "--voice-es",
         default=DEFAULT_VOICE_ES,
-        help=f"edge-tts voice for Spanish packs (default: {DEFAULT_VOICE_ES})",
+        help=f"Piper voice for Spanish packs (default: {DEFAULT_VOICE_ES})",
     )
     return parser.parse_args()
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main_async(parse_args())))
+    raise SystemExit(main(parse_args()))

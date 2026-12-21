@@ -36,14 +36,14 @@ on:
         default: true
         type: boolean
       voice_en:
-        description: "edge-tts voice for English packs"
+        description: "Piper TTS voice for English packs"
         required: true
-        default: "en-US-AndrewNeural"
+        default: "en_US-lessac-medium"
         type: string
       voice_es:
-        description: "edge-tts voice for Spanish packs"
+        description: "Piper TTS voice for Spanish packs"
         required: true
-        default: "es-MX-JorgeNeural"
+        default: "es_MX-ald-medium"
         type: string
 
 permissions:
@@ -52,6 +52,7 @@ permissions:
 jobs:
   build-audio:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -70,11 +71,17 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Install ffmpeg and edge-tts
+      - name: Install ffmpeg and piper-tts
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          python3 -m pip install --upgrade pip edge-tts
+          python3 -m pip install --upgrade pip piper-tts
+
+      - name: Cache Piper voice models
+        uses: actions/cache@v4
+        with:
+          path: .piper-voices
+          key: piper-voices-${{ inputs.voice_en }}-${{ inputs.voice_es }}
 
       - name: Export Audio Drill manifest
         env:
@@ -90,14 +97,15 @@ jobs:
             --include-code="${INPUT_INCLUDE_CODE}" \
             --out=dist-audio/manifest.json
 
-      - name: Synthesize MP3 packs with edge-tts and ffmpeg
+      - name: Synthesize MP3 packs with Piper TTS and ffmpeg
         env:
           INPUT_VOICE_EN: ${{ inputs.voice_en }}
           INPUT_VOICE_ES: ${{ inputs.voice_es }}
         run: |
-          python3 scripts/build-audio-mp3.py \
+          python3 -u scripts/build-audio-mp3.py \
             --manifest dist-audio/manifest.json \
             --out-dir dist-audio \
+            --voices-dir .piper-voices \
             --voice-en "${INPUT_VOICE_EN}" \
             --voice-es "${INPUT_VOICE_ES}"
 
@@ -118,5 +126,5 @@ jobs:
           else
             gh release create audio-latest dist-audio/*.mp3 \
               --title "Audio Drill MP3 Packs (Latest)" \
-              --notes "Automated active-recall Audio Drill MP3 packs (pure ES and EN) generated from verified official-docs questions."
+              --notes "Automated active-recall Audio Drill MP3 packs (pure ES and EN) generated offline with Piper TTS from verified official-docs questions."
           fi
