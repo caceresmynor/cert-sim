@@ -7,7 +7,10 @@ EXAM_SET="all"
 PAUSE_SECONDS="5"
 INCLUDE_CODE="false"
 VOICE_EN="en-US-AndrewNeural"
-VOICE_ES="es-MX-JorgeNeural"
+VOICE_ES="es-US-AlonsoNeural"
+RATE="+0%"
+BITRATE="96k"
+NO_CHIME="false"
 NO_UPLOAD="false"
 MANIFEST_PATH="dist-audio/manifest.json"
 OUT_DIR="dist-audio"
@@ -25,7 +28,10 @@ Options:
   --pause <seconds>       Active-recall silence duration (default: 5)
   --include-code <bool>   Include questions with HCL snippets (default: false)
   --voice-en <name>       edge-tts English voice (default: en-US-AndrewNeural)
-  --voice-es <name>       edge-tts Spanish voice (default: es-MX-JorgeNeural)
+  --voice-es <name>       edge-tts Spanish voice (default: es-US-AlonsoNeural)
+  --rate <percent>        edge-tts speech rate (default: +0%, e.g. -5%, +5%)
+  --bitrate <rate>        CBR mono MP3 bitrate (default: 96k)
+  --no-chime              Disable synthetic active-recall chime cue
   --no-upload             Build MP3 files locally without publishing to GitHub Release
   -h, --help              Show this help message
 EOF
@@ -87,6 +93,26 @@ while [[ $# -gt 0 ]]; do
       ;;
     --voice-es=*)
       VOICE_ES="${1#*=}"
+      shift
+      ;;
+    --rate)
+      RATE="${2:-}"
+      shift 2
+      ;;
+    --rate=*)
+      RATE="${1#*=}"
+      shift
+      ;;
+    --bitrate)
+      BITRATE="${2:-}"
+      shift 2
+      ;;
+    --bitrate=*)
+      BITRATE="${1#*=}"
+      shift
+      ;;
+    --no-chime)
+      NO_CHIME="true"
       shift
       ;;
     --no-upload)
@@ -152,14 +178,22 @@ npm run export:audio-manifest -- \
   --include-code="${INCLUDE_CODE}" \
   --out="${MANIFEST_PATH}"
 
-echo "==> Synthesizing MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES}, exam=${EXAM_SET})"
-python3 -u scripts/build-audio-mp3.py \
-  --engine edge \
-  --exam "${EXAM_SET}" \
-  --manifest "${MANIFEST_PATH}" \
-  --out-dir "${OUT_DIR}" \
-  --voice-en "${VOICE_EN}" \
+BUILD_ARGS=(
+  --engine edge
+  --exam "${EXAM_SET}"
+  --rate "${RATE}"
+  --bitrate "${BITRATE}"
+  --manifest "${MANIFEST_PATH}"
+  --out-dir "${OUT_DIR}"
+  --voice-en "${VOICE_EN}"
   --voice-es "${VOICE_ES}"
+)
+if [[ "$NO_CHIME" == "true" ]]; then
+  BUILD_ARGS+=(--no-chime)
+fi
+
+echo "==> Synthesizing & mastering MP3 packs with edge-tts (${VOICE_EN} / ${VOICE_ES}, rate=${RATE}, bitrate=${BITRATE}, exam=${EXAM_SET})"
+python3 -u scripts/build-audio-mp3.py "${BUILD_ARGS[@]}"
 
 if [[ "$NO_UPLOAD" == "true" ]]; then
   echo "==> Skipping upload (--no-upload). Generated files are in ${OUT_DIR}/"
