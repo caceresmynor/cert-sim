@@ -124,11 +124,17 @@ npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terrafor
 
 - **UI downloads:** Practice mode and Exam Coverage expose direct `<a target="_blank" rel="noopener noreferrer">` links to GitHub Release `audio-latest` (`<trackId>-<locale>-all.mp3` and `<trackId>-<locale>-domain-0N.mp3`) with zero runtime `fetch` calls.
 - **Active-recall structure:** Each question reads the prompt and options, inserts a real silence pause (default `5 s`), and then announces the correct answer, full explanation, and verified fact. Questions with long HCL `codeSnippet` blocks are excluded by default (`--include-code=false`).
-- **Automated synthesis:** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`) to run `npm run export:audio-manifest`, synthesize mono `64k / 24kHz` MP3 packs **100% offline on CPU** via `scripts/build-audio-mp3.py` (**Piper TTS** + `ffmpeg`, default voices `en_US-lessac-medium` and `es_MX-ald-medium` with cached `.piper-voices` models and no API rate limits), upload artifacts, and publish directly to the `audio-latest` GitHub Release. Domain MP3s are synthesized once and concatenated into `<trackId>-<locale>-all.mp3` with 2 s of silence between domains.
+- **Dual-engine synthesis (`--engine piper|edge`):**
+  - **GitHub Actions (offline CPU):** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`) to synthesize mono `64k / 24kHz` MP3 packs **100% offline** via `scripts/build-audio-mp3.py --engine piper` (**Piper TTS** + `ffmpeg`, defaults `en_US-lessac-medium` and `es_MX-ald-medium` with cached `.piper-voices` models) and publish to the `audio-latest` release (`--latest=false`).
+  - **Local / Termux (high-quality neural voices):** Run `./scripts/publish-audio-edge.sh` from Linux, WSL2, or Termux (Android ARM64) to generate with **`edge-tts`** (`en-US-AndrewNeural` / `es-MX-JorgeNeural`) and publish directly to `audio-latest` (`--latest=false`). Automatically sets `ESBUILD_BINARY_PATH` when a system `esbuild` binary is present.
+  - Both engines synthesize domain MP3s once and concatenate `<trackId>-<locale>-all.mp3` with `2 s` of silence between domains.
 
 ```bash
 # Dry-run manifest generation locally (no TTS or network required)
 npm run export:audio-manifest -- --track=terraform-004 --lang=both --pause=5 --include-code=false --out=dist-audio/manifest.json
+
+# Generate & publish high-quality edge-tts packs from local machine or Termux
+./scripts/publish-audio-edge.sh --track terraform-004 --lang both --pause 5
 ```
 
 ---
