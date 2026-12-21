@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_2_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D2-001",
+    examSet: 1,
     domainId: "terraform-fundamentals",
     objectiveId: "2a",
     type: "single-choice",
@@ -66,6 +67,7 @@ export const DOMAIN_2_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D2-002",
+    examSet: 1,
     domainId: "terraform-fundamentals",
     objectiveId: "2c",
     type: "single-choice",
@@ -126,6 +128,7 @@ provider "aws" {
   },
   {
     id: "TF004-D2-003",
+    examSet: 1,
     domainId: "terraform-fundamentals",
     objectiveId: "2a",
     type: "single-choice",
@@ -179,6 +182,7 @@ provider "aws" {
   },
   {
     id: "TF004-D2-004",
+    examSet: 1,
     domainId: "terraform-fundamentals",
     objectiveId: "2b",
     type: "true-false",
@@ -217,6 +221,7 @@ provider "aws" {
   },
   {
     id: "TF004-D2-005",
+    examSet: 1,
     domainId: "terraform-fundamentals",
     objectiveId: "2d",
     type: "multiple-select",
@@ -265,6 +270,113 @@ provider "aws" {
     explanation: {
       en: "Options A and B are correct: state provides the binding between HCL resource addresses and real remote IDs, and records dependency metadata needed when resources are deleted from configuration. Option C is incorrect because local `terraform.tfstate` files are plain-text JSON and may contain sensitive values in cleartext. Option D is incorrect because state records current reality, while `.tf` files define the desired target configuration.",
       es: "Las opciones A y B son correctas: el state establece el vínculo entre las direcciones de recursos en HCL y los IDs reales en la nube, y registra metadatos de dependencias necesarios cuando se eliminan recursos de la configuración. La opción C es incorrecta porque el archivo local `terraform.tfstate` es JSON en texto plano y puede contener valores sensibles sin cifrar. La opción D es incorrecta porque el state refleja la realidad actual, mientras que los archivos `.tf` definen la configuración deseada.",
+    },
+  },
+  {
+    id: "TF004-D2-006",
+    examSet: 1,
+    domainId: "terraform-fundamentals",
+    objectiveId: "2b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/language/providers/requirements",
+    officialDocTitle: "Provider Requirements",
+    verifiedFact: {
+      en: "A Terraform provider source address follows the format [<HOSTNAME>/]<NAMESPACE>/<TYPE>; omitting the hostname defaults to registry.terraform.io.",
+      es: "Una dirección source de provider en Terraform sigue el formato [<HOSTNAME>/]<NAMESPACE>/<TYPE>; omitir el hostname utiliza registry.terraform.io por defecto.",
+    },
+    prompt: {
+      en: "In a `required_providers` block, you declare `source = \"cloudflare/cloudflare\"` without specifying a registry hostname. Which full provider registry address does Terraform resolve by default?",
+      es: "En un bloque `required_providers`, declaras `source = \"cloudflare/cloudflare\"` sin especificar un hostname de registry. ¿Qué dirección completa de registry resuelve Terraform por defecto?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "registry.terraform.io/cloudflare/cloudflare",
+          es: "registry.terraform.io/cloudflare/cloudflare",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "github.com/cloudflare/cloudflare",
+          es: "github.com/cloudflare/cloudflare",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "registry.terraform.io/hashicorp/cloudflare",
+          es: "registry.terraform.io/hashicorp/cloudflare",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "app.terraform.io/cloudflare/cloudflare",
+          es: "app.terraform.io/cloudflare/cloudflare",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: provider source addresses use `[<HOSTNAME>/]<NAMESPACE>/<TYPE>`, and when `<HOSTNAME>` is omitted, Terraform defaults to the public Terraform Registry (`registry.terraform.io`). Option B is incorrect because Terraform does not resolve omitted hostnames to GitHub. Option C is incorrect because the explicit namespace `cloudflare` is preserved, not replaced with `hashicorp`. Option D is incorrect because `app.terraform.io` is only used when explicitly specified for a private registry.",
+      es: "La opción A es correcta: las direcciones de origen de providers siguen el formato `[<HOSTNAME>/]<NAMESPACE>/<TYPE>`, y cuando se omite `<HOSTNAME>`, Terraform utiliza por defecto el Terraform Registry público (`registry.terraform.io`). La opción B es incorrecta porque Terraform no resuelve hostnames omitidos hacia GitHub. La opción C es incorrecta porque se conserva el namespace explícito `cloudflare` y no se reemplaza por `hashicorp`. La opción D es incorrecta porque `app.terraform.io` solo se usa cuando se especifica explícitamente para un registry privado.",
+    },
+  },
+  {
+    id: "TF004-D2-007",
+    examSet: 1,
+    domainId: "terraform-fundamentals",
+    objectiveId: "2a",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/init",
+    officialDocTitle: "Command: terraform init",
+    verifiedFact: {
+      en: "Running terraform init -upgrade ignores previously locked provider versions in .terraform.lock.hcl, installs the newest versions permitted by required_providers constraints, and updates the lock file.",
+      es: "Ejecutar terraform init -upgrade ignora las versiones fijadas previamente en .terraform.lock.hcl, instala las versiones más recientes permitidas por las restricciones de required_providers y actualiza el lock file.",
+    },
+    prompt: {
+      en: "Your repository has `.terraform.lock.hcl` pinned to AWS provider `5.90.0`, while `required_providers` specifies `version = \"~> 5.90\"`. A security patch `5.92.0` is released. Which command updates the installed provider and `.terraform.lock.hcl` to `5.92.0`?",
+      es: "Tu repositorio tiene `.terraform.lock.hcl` fijado en el provider de AWS `5.90.0`, mientras `required_providers` especifica `version = \"~> 5.90\"`. Se publica el parche de seguridad `5.92.0`. ¿Qué comando actualiza el provider instalado y `.terraform.lock.hcl` a `5.92.0`?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "terraform init -upgrade",
+          es: "terraform init -upgrade",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "terraform plan -upgrade",
+          es: "terraform plan -upgrade",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "terraform init -reconfigure",
+          es: "terraform init -reconfigure",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "terraform apply -refresh-only",
+          es: "terraform apply -refresh-only",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `terraform init -upgrade` upgrades installed providers (and modules) to the newest versions matching the configured constraints and rewrites `.terraform.lock.hcl` with the new version and checksums. Option B is incorrect because `terraform plan` has no `-upgrade` flag. Option C is incorrect because `-reconfigure` disregards saved backend configuration rather than upgrading locked provider versions. Option D is incorrect because `-refresh-only` reconciles state drift and does not manage provider installations.",
+      es: "La opción A es correcta: `terraform init -upgrade` actualiza los providers (y módulos) a las versiones más recientes que cumplan las restricciones configuradas y reescribe `.terraform.lock.hcl` con la nueva versión y sus checksums. La opción B es incorrecta porque `terraform plan` no tiene una bandera `-upgrade`. La opción C es incorrecta porque `-reconfigure` ignora la configuración previa del backend en lugar de actualizar versiones fijadas de providers. La opción D es incorrecta porque `-refresh-only` reconcilia drift de state y no gestiona instalaciones de providers.",
     },
   },
 ];

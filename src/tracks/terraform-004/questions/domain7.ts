@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D7-001",
+    examSet: 1,
     domainId: "maintain-infrastructure",
     objectiveId: "7a",
     type: "single-choice",
@@ -59,6 +60,7 @@ export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D7-002",
+    examSet: 1,
     domainId: "maintain-infrastructure",
     objectiveId: "7c",
     type: "multiple-select",
@@ -111,6 +113,7 @@ export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D7-003",
+    examSet: 1,
     domainId: "maintain-infrastructure",
     objectiveId: "7b",
     type: "single-choice",
@@ -163,6 +166,7 @@ export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D7-004",
+    examSet: 1,
     domainId: "maintain-infrastructure",
     objectiveId: "7b",
     type: "single-choice",
@@ -215,6 +219,7 @@ export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D7-005",
+    examSet: 1,
     domainId: "maintain-infrastructure",
     objectiveId: "7b",
     type: "true-false",
@@ -249,6 +254,98 @@ export const DOMAIN_7_QUESTIONS: readonly ExamQuestion[] = [
     explanation: {
       en: "The correct answer is False. The official `terraform show` documentation explicitly warns that `terraform show -json` displays sensitive values stored in state or plan files in plain text for machine consumption. Never expose `terraform show -json` output in untrusted or public logs; use ephemeral values and write-only arguments to keep secrets out of state altogether. True is incorrect because `-json` does not redact stored sensitive values.",
       es: "La respuesta correcta es Falso: la documentación oficial de `terraform show` advierte explícitamente que `terraform show -json` muestra en texto plano los valores sensibles almacenados en archivos de state o plan para consumo automatizado. Nunca debe publicarse esa salida en logs públicos; para evitar que secretos entren en el state se deben usar valores ephemeral y argumentos write-only. La afirmación es falsa porque `-json` no redacta los valores sensibles almacenados.",
+    },
+  },
+  {
+    id: "TF004-D7-006",
+    examSet: 1,
+    domainId: "maintain-infrastructure",
+    objectiveId: "7b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/state/rm",
+    officialDocTitle: "Command: terraform state rm",
+    verifiedFact: {
+      en: "terraform state rm removes one or more resource instances from Terraform state so Terraform stops managing them, without destroying the real remote infrastructure objects.",
+      es: "terraform state rm elimina una o más instancias de recursos del state de Terraform para que Terraform deje de gestionarlas, sin destruir los objetos remotos reales en la infraestructura.",
+    },
+    prompt: {
+      en: "You run `terraform state rm aws_iam_role.legacy_audit` from the CLI. What happens to the actual IAM role in AWS?",
+      es: "Ejecutas `terraform state rm aws_iam_role.legacy_audit` desde la CLI. ¿Qué sucede con el rol de IAM real en AWS?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "The IAM role remains intact in AWS, while Terraform removes its binding from state and stops managing it.",
+          es: "El rol de IAM permanece intacto en AWS, mientras Terraform elimina su vínculo del state y deja de gestionarlo.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Terraform immediately deletes the IAM role in AWS and removes its HCL block from `main.tf`.",
+          es: "Terraform elimina inmediatamente el rol de IAM en AWS y borra su bloque HCL de `main.tf`.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Terraform marks the IAM role as tainted so the next apply recreates it.",
+          es: "Terraform marca el rol de IAM como tainted para que el próximo apply lo recree.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Terraform disables the IAM role in AWS temporarily until `terraform apply` runs again.",
+          es: "Terraform deshabilita temporalmente el rol de IAM en AWS hasta que `terraform apply` vuelva a ejecutarse.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `terraform state rm` forgets the resource address from Terraform state without calling the cloud provider to destroy the real object (and note that if you leave the `resource` block in HCL, the next apply will attempt to create a new role). Option B is incorrect because `state rm` neither deletes real infrastructure nor edits `.tf` files. Option C describes forcing replacement (`-replace`), not `state rm`. Option D is incorrect because `state rm` makes no cloud API mutations.",
+      es: "La opción A es correcta: `terraform state rm` elimina la dirección del recurso del state sin llamar al proveedor cloud para destruir el objeto real (si dejas el bloque `resource` en HCL, el próximo apply intentará crear uno nuevo). La opción B es incorrecta porque `state rm` no borra infraestructura real ni edita archivos `.tf`. La opción C describe forzar reemplazo (`-replace`), no `state rm`. La opción D es incorrecta porque `state rm` no modifica recursos en la nube.",
+    },
+  },
+  {
+    id: "TF004-D7-007",
+    examSet: 1,
+    domainId: "maintain-infrastructure",
+    objectiveId: "7a",
+    type: "true-false",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/cli/commands/import",
+    officialDocTitle: "Command: terraform import",
+    verifiedFact: {
+      en: "Unlike the declarative import block, the CLI command terraform import immediately modifies state upon execution and does not generate HCL resource configuration.",
+      es: "A diferencia del bloque declarativo import, el comando CLI terraform import modifica el state inmediatamente al ejecutarse y no genera configuración HCL del recurso.",
+    },
+    prompt: {
+      en: "Running the legacy CLI command `terraform import <ADDRESS> <ID>` automatically writes the corresponding `resource` HCL block into your `.tf` files before modifying state.",
+      es: "Ejecutar el comando CLI clásico `terraform import <ADDRESS> <ID>` escribe automáticamente el bloque `resource` HCL correspondiente en tus archivos `.tf` antes de modificar el state.",
+    },
+    options: [
+      {
+        id: "true",
+        text: {
+          en: "True",
+          es: "Verdadero",
+        },
+      },
+      {
+        id: "false",
+        text: {
+          en: "False",
+          es: "Falso",
+        },
+      },
+    ],
+    correctOptionIds: ["false"],
+    explanation: {
+      en: "The correct answer is False. The CLI `terraform import` command updates state immediately and requires you to write the matching `resource` block manually; it never generates HCL configuration. To preview imports during `terraform plan` and optionally generate starter HCL (`-generate-config-out`), you must use a declarative `import` block instead. True is incorrect because CLI `terraform import` does not generate `.tf` configuration.",
+      es: "La respuesta correcta es Falso: el comando CLI `terraform import` actualiza el state inmediatamente y exige escribir manualmente el bloque `resource` correspondiente; nunca genera configuración HCL. Para previsualizar importaciones en `terraform plan` y generar HCL inicial (`-generate-config-out`) debe utilizarse el bloque declarativo `import`. La afirmación es falsa porque el comando CLI `terraform import` no genera archivos `.tf`.",
     },
   },
 ];

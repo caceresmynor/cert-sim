@@ -15,8 +15,11 @@ import { useMemo, useState } from "react";
 import {
   computeExamProgress,
   formatTimer,
+  type AvailableExamOption,
   type ExamSession,
+  type ExamSetSelection,
 } from "../engine/examEngine.ts";
+import { formatQuestionCount } from "../i18n/index.ts";
 import { useI18n } from "../i18n/I18nContext.tsx";
 import type {
   CertificationTrack,
@@ -33,6 +36,9 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 
 interface ExamModeViewProps {
   readonly track: CertificationTrack;
+  readonly availableExamSets: readonly AvailableExamOption[];
+  readonly selectedExamSet: ExamSetSelection;
+  readonly onSelectExamSet: (examSet: ExamSetSelection) => void;
   readonly session: ExamSession | null;
   readonly savedSession: PersistedExamSession | null;
   readonly onResumeSavedExam: () => void;
@@ -56,6 +62,9 @@ interface ExamModeViewProps {
 
 export function ExamModeView({
   track,
+  availableExamSets,
+  selectedExamSet,
+  onSelectExamSet,
   session,
   savedSession,
   onResumeSavedExam,
@@ -106,10 +115,23 @@ export function ExamModeView({
       });
   }, [sessionQuestions, mapFilter, flags, answers]);
 
+  const formatExamSetLabel = (examSet: ExamSetSelection): string => {
+    if (examSet === "random") {
+      return messages.examSetRandomLabel;
+    }
+    return `${messages.examSetNumberPrefix} ${examSet}`;
+  };
+
   if (!session) {
     const savedAnsweredCount = savedSession
       ? Object.values(savedSession.answers).filter((ids) => ids.length > 0).length
       : 0;
+    const activeExamOption =
+      availableExamSets.find((item) => item.id === selectedExamSet) ??
+      availableExamSets[0];
+    const selectedQuestionCount =
+      activeExamOption?.questionCount ?? track.questions.length;
+    const isRandomExam = selectedExamSet === "random";
 
     return (
       <div className="space-y-4">
@@ -121,7 +143,7 @@ export function ExamModeView({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {messages.examResumeCardTitle}
+                  {messages.examResumeCardTitle} ({formatExamSetLabel(savedSession.examSet)})
                 </h3>
                 <p className="font-mono text-xs text-[var(--text-secondary)]">
                   {messages.examAnsweredCounter}: {savedAnsweredCount}/
@@ -156,82 +178,119 @@ export function ExamModeView({
         )}
 
         <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
-        <div className="max-w-2xl space-y-5">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 font-mono text-xs text-[var(--accent-info)]">
-              <Timer className="h-4 w-4" aria-hidden="true" />
-              <span>{track.examCode}</span>
+          <div className="max-w-2xl space-y-5">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 font-mono text-xs text-[var(--accent-info)]">
+                <Timer className="h-4 w-4" aria-hidden="true" />
+                <span>{track.examCode}</span>
+              </div>
+              <h2 className="text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
+                {messages.examStartHeading}
+              </h2>
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+                {messages.examStartSubtitle}
+              </p>
             </div>
-            <h2 className="text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
-              {messages.examStartHeading}
-            </h2>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
-              {messages.examStartSubtitle}
-            </p>
+
+            {availableExamSets.length > 0 && (
+              <div className="space-y-2">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {messages.examSetSelectorLabel}
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label={messages.examSetSelectorLabel}
+                  className="flex flex-wrap gap-2"
+                >
+                  {availableExamSets.map((option) => {
+                    const isSelected = option.id === selectedExamSet;
+                    return (
+                      <button
+                        key={String(option.id)}
+                        type="button"
+                        id={`exam-set-option-${String(option.id)}`}
+                        aria-pressed={isSelected}
+                        onClick={() => onSelectExamSet(option.id)}
+                        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 font-mono text-xs transition-colors ${
+                          isSelected
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 font-semibold text-[var(--accent-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <span>{formatExamSetLabel(option.id)}</span>
+                        <span className="text-[11px] opacity-80">
+                          · {formatQuestionCount(option.questionCount, locale)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {messages.examRuleQuestionsLabel}
+                </dt>
+                <dd className="mt-1 font-mono text-base font-semibold text-[var(--text-primary)]">
+                  {selectedQuestionCount}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {messages.examRuleDurationLabel}
+                </dt>
+                <dd className="mt-1 font-mono text-base font-semibold text-[var(--text-primary)]">
+                  {track.examDurationMinutes} {messages.bannerDurationMinutes}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {messages.examRulePassingLabel}
+                </dt>
+                <dd className="mt-1 font-mono text-base font-semibold text-[var(--accent-primary)]">
+                  ≥ {track.passingScorePercent}%
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
+                <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                  {messages.examRuleFeedbackLabel}
+                </dt>
+                <dd className="mt-1 font-mono text-sm font-semibold text-[var(--text-secondary)]">
+                  {messages.examRuleFeedbackValue}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <label
+                htmlFor="exam-shuffle-toggle"
+                className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-secondary)] sm:text-sm"
+              >
+                <input
+                  id="exam-shuffle-toggle"
+                  type="checkbox"
+                  checked={isRandomExam ? true : shuffleEnabled}
+                  disabled={isRandomExam}
+                  onChange={onToggleShuffle}
+                  className="h-4 w-4 rounded border-[var(--border-subtle)] bg-[var(--bg-elevated)] accent-[var(--accent-primary)] disabled:opacity-60"
+                />
+                <Shuffle className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                <span>{messages.examShuffleToggleLabel}</span>
+              </label>
+
+              <button
+                type="button"
+                id="start-exam-button"
+                onClick={onStartExam}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[#04130d] transition-colors hover:bg-[var(--accent-hover)] sm:text-sm"
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                {messages.examStartButton}
+              </button>
+            </div>
           </div>
-
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                {messages.examRuleQuestionsLabel}
-              </dt>
-              <dd className="mt-1 font-mono text-base font-semibold text-[var(--text-primary)]">
-                {track.questions.length}
-              </dd>
-            </div>
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                {messages.examRuleDurationLabel}
-              </dt>
-              <dd className="mt-1 font-mono text-base font-semibold text-[var(--text-primary)]">
-                {track.examDurationMinutes} {messages.bannerDurationMinutes}
-              </dd>
-            </div>
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                {messages.examRulePassingLabel}
-              </dt>
-              <dd className="mt-1 font-mono text-base font-semibold text-[var(--accent-primary)]">
-                ≥ {track.passingScorePercent}%
-              </dd>
-            </div>
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
-                {messages.examRuleFeedbackLabel}
-              </dt>
-              <dd className="mt-1 font-mono text-sm font-semibold text-[var(--text-secondary)]">
-                {messages.examRuleFeedbackValue}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <label
-              htmlFor="exam-shuffle-toggle"
-              className="inline-flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-secondary)] sm:text-sm"
-            >
-              <input
-                id="exam-shuffle-toggle"
-                type="checkbox"
-                checked={shuffleEnabled}
-                onChange={onToggleShuffle}
-                className="h-4 w-4 rounded border-[var(--border-subtle)] bg-[var(--bg-elevated)] accent-[var(--accent-primary)]"
-              />
-              <Shuffle className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
-              <span>{messages.examShuffleToggleLabel}</span>
-            </label>
-
-            <button
-              type="button"
-              id="start-exam-button"
-              onClick={onStartExam}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent-primary)] px-5 py-2.5 text-xs font-semibold text-[#04130d] transition-colors hover:bg-[var(--accent-hover)] sm:text-sm"
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              {messages.examStartButton}
-            </button>
-          </div>
-        </div>
         </section>
       </div>
     );

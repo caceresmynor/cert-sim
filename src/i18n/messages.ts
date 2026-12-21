@@ -20,6 +20,10 @@ export interface Messages {
   readonly practiceSubsetNoticePrefix: string;
   readonly practiceSubsetNoticeSuffix: string;
   readonly practiceReturnFullBank: string;
+  readonly practiceOrderToggleLabel: string;
+  readonly practiceOrderRandom: string;
+  readonly practiceOrderSequential: string;
+  readonly practiceShuffleButton: string;
   readonly domainFilterLabel: string;
   readonly domainFilterAll: string;
   readonly liveScoreLabel: string;
@@ -53,6 +57,9 @@ export interface Messages {
   // Exam Mode — Start Screen
   readonly examStartHeading: string;
   readonly examStartSubtitle: string;
+  readonly examSetSelectorLabel: string;
+  readonly examSetNumberPrefix: string;
+  readonly examSetRandomLabel: string;
   readonly examRuleQuestionsLabel: string;
   readonly examRuleDurationLabel: string;
   readonly examRulePassingLabel: string;
@@ -115,8 +122,10 @@ export interface Messages {
   readonly examDiscardSavedButton: string;
   // Audio Drill Downloads
   readonly audioDownloadAllLabel: string;
+  readonly audioDownloadExamPrefix: string;
   readonly audioDownloadDomainPrefix: string;
   readonly audioCoverageFullPackButton: string;
+  readonly audioCoverageExamPackPrefix: string;
   readonly audioCoverageColAudio: string;
   readonly audioCoverageDomainLink: string;
   readonly audioCoverageNote: string;
@@ -136,7 +145,7 @@ export interface Messages {
 export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   es: {
     documentTitle: "cert-sim — Simulador de Exámenes de Certificación",
-    appVersion: "v0.4.0",
+    appVersion: "v0.5.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -154,6 +163,10 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     practiceSubsetNoticePrefix: "Practicando",
     practiceSubsetNoticeSuffix: "preguntas falladas en tu último examen",
     practiceReturnFullBank: "Volver al banco completo",
+    practiceOrderToggleLabel: "Orden de preguntas",
+    practiceOrderRandom: "Aleatorio",
+    practiceOrderSequential: "Secuencial",
+    practiceShuffleButton: "Mezclar",
     domainFilterLabel: "Dominio",
     domainFilterAll: "Todos los dominios",
     liveScoreLabel: "Marcador en vivo",
@@ -187,6 +200,9 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examStartHeading: "Modo Examen Cronometrado",
     examStartSubtitle:
       "Simula condiciones reales de examen: sin retroalimentación inmediata hasta finalizar y diagnóstico completo por dominio.",
+    examSetSelectorLabel: "Selecciona el examen",
+    examSetNumberPrefix: "Examen",
+    examSetRandomLabel: "Simulacro aleatorio",
     examRuleQuestionsLabel: "Preguntas",
     examRuleDurationLabel: "Duración",
     examRulePassingLabel: "Mínimo para aprobar",
@@ -246,9 +262,11 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examResumeCardTitle: "Tienes un examen en curso guardado",
     examResumeSavedButton: "Reanudar examen en curso",
     examDiscardSavedButton: "Descartar e iniciar nuevo",
-    audioDownloadAllLabel: "Descargar audio MP3 (ES)",
+    audioDownloadAllLabel: "Descargar audio MP3 · Examen 1 (ES)",
+    audioDownloadExamPrefix: "Descargar audio MP3 · Examen",
     audioDownloadDomainPrefix: "Audio MP3 · Dominio",
-    audioCoverageFullPackButton: "Audio completo MP3 (ES)",
+    audioCoverageFullPackButton: "Audio MP3 · Examen 1 (ES)",
+    audioCoverageExamPackPrefix: "Audio MP3 · Examen",
     audioCoverageColAudio: "Audio MP3",
     audioCoverageDomainLink: "MP3 (ES)",
     audioCoverageNote:
@@ -268,7 +286,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   },
   en: {
     documentTitle: "cert-sim — Certification Exam Simulator",
-    appVersion: "v0.4.0",
+    appVersion: "v0.5.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -286,6 +304,10 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     practiceSubsetNoticePrefix: "Practicing",
     practiceSubsetNoticeSuffix: "missed questions from your last exam",
     practiceReturnFullBank: "Return to full bank",
+    practiceOrderToggleLabel: "Question order",
+    practiceOrderRandom: "Random",
+    practiceOrderSequential: "Sequential",
+    practiceShuffleButton: "Shuffle",
     domainFilterLabel: "Domain",
     domainFilterAll: "All domains",
     liveScoreLabel: "Live score",
@@ -319,6 +341,9 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examStartHeading: "Timed Exam Mode",
     examStartSubtitle:
       "Simulate real exam conditions: no immediate feedback until submission and full per-domain diagnostics.",
+    examSetSelectorLabel: "Select exam set",
+    examSetNumberPrefix: "Exam",
+    examSetRandomLabel: "Random mock",
     examRuleQuestionsLabel: "Questions",
     examRuleDurationLabel: "Duration",
     examRulePassingLabel: "Passing score",
@@ -378,9 +403,11 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examResumeCardTitle: "You have an in-progress exam saved",
     examResumeSavedButton: "Resume exam in progress",
     examDiscardSavedButton: "Discard and start new",
-    audioDownloadAllLabel: "Download MP3 audio (EN)",
+    audioDownloadAllLabel: "Download MP3 audio · Exam 1 (EN)",
+    audioDownloadExamPrefix: "Download MP3 audio · Exam",
     audioDownloadDomainPrefix: "Audio MP3 · Domain",
-    audioCoverageFullPackButton: "Full pack MP3 (EN)",
+    audioCoverageFullPackButton: "MP3 Audio · Exam 1 (EN)",
+    audioCoverageExamPackPrefix: "MP3 Audio · Exam",
     audioCoverageColAudio: "Audio MP3",
     audioCoverageDomainLink: "MP3 (EN)",
     audioCoverageNote:

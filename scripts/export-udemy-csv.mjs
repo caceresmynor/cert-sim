@@ -8,11 +8,12 @@ function printUsage() {
   console.log(
     [
       "Usage:",
-      "  npm run export:udemy -- [trackId] [locale] [--out=path/to/file.csv]",
-      "  npm run export:udemy -- --track=terraform-004 --locale=en [--out=exports/terraform-004-en.csv]",
+      "  npm run export:udemy -- [trackId] [locale] [--exam=all|1|2|3] [--out=path/to/file.csv]",
+      "  npm run export:udemy -- --track=terraform-004 --locale=en --exam=1 [--out=exports/terraform-004-en-exam-01.csv]",
       "",
       `Available tracks: ${getTrackIds().join(", ")}`,
       "Supported locales: en, es",
+      "Supported exam sets: all, 1, 2, 3",
     ].join("\n"),
   );
 }
@@ -20,6 +21,7 @@ function printUsage() {
 const args = process.argv.slice(2);
 let trackId = "terraform-004";
 let localeArg = "en";
+let examArg = "all";
 let outPath = "";
 const positional = [];
 
@@ -32,6 +34,8 @@ for (const arg of args) {
     trackId = arg.slice("--track=".length);
   } else if (arg.startsWith("--locale=")) {
     localeArg = arg.slice("--locale=".length);
+  } else if (arg.startsWith("--exam=")) {
+    examArg = arg.slice("--exam=".length);
   } else if (arg.startsWith("--out=")) {
     outPath = arg.slice("--out=".length);
   } else if (!arg.startsWith("-")) {
@@ -63,13 +67,28 @@ if (!isLocale(localeArg)) {
   process.exit(1);
 }
 
-const csv = exportTrackToUdemyCsv(track, localeArg);
+let exam = "all";
+if (examArg !== "all") {
+  const parsedExam = Number.parseInt(examArg, 10);
+  if (parsedExam !== 1 && parsedExam !== 2 && parsedExam !== 3) {
+    console.error(`Unsupported --exam value '${examArg}'. Expected 'all', '1', '2', or '3'.`);
+    process.exit(1);
+  }
+  exam = parsedExam;
+}
+
+const exportedCount =
+  exam === "all"
+    ? track.questions.length
+    : track.questions.filter((q) => q.examSet === exam).length;
+
+const csv = exportTrackToUdemyCsv(track, localeArg, exam);
 
 if (outPath) {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, csv, "utf8");
   console.log(
-    `Exported ${track.questions.length} questions (${track.id}, ${localeArg}) to ${outPath}`,
+    `Exported ${exportedCount} questions (${track.id}, ${localeArg}, exam=${exam}) to ${outPath}`,
   );
 } else {
   process.stdout.write(csv);

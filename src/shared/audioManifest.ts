@@ -1,14 +1,21 @@
-import type {
-  CertificationTrack,
-  ExamQuestion,
-  Locale,
+import {
+  EXAM_SETS,
+  type CertificationTrack,
+  type ExamQuestion,
+  type ExamSetNumber,
+  type Locale,
 } from "./trackSchema.ts";
-import { buildAudioFilename } from "../utils/audioLinks.ts";
+import {
+  buildAudioFilename,
+  buildExamAudioFilename,
+} from "../utils/audioLinks.ts";
 
 export type AudioLangSelection = "both" | "es" | "en";
+export type AudioExamSelection = "all" | ExamSetNumber;
 
 export interface AudioManifestOptions {
   readonly lang?: AudioLangSelection;
+  readonly exam?: AudioExamSelection;
   readonly pauseSeconds?: number;
   readonly includeCode?: boolean;
 }
@@ -21,7 +28,8 @@ export interface AudioTrackPack {
   readonly filename: string;
   readonly trackId: string;
   readonly locale: Locale;
-  readonly scope: "all" | "domain";
+  readonly scope: "exam" | "domain";
+  readonly examSet?: ExamSetNumber;
   readonly domainId?: string;
   readonly domainCode?: string;
   readonly questionCount: number;
@@ -31,6 +39,7 @@ export interface AudioTrackPack {
 export interface AudioManifest {
   readonly schemaVersion: 1;
   readonly trackId: string;
+  readonly exam: AudioExamSelection;
   readonly includeCode: boolean;
   readonly pauseSeconds: number;
   readonly packs: readonly AudioTrackPack[];
@@ -38,6 +47,7 @@ export interface AudioManifest {
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 const BETWEEN_QUESTIONS_PAUSE_SECONDS = 2;
+const MAX_QUESTIONS_PER_EXAM_PACK = 60;
 
 export function cleanTextForTts(text: string): string {
   return text
@@ -102,25 +112,21 @@ function buildPackIntroSegment(
   track: CertificationTrack,
   locale: Locale,
   questionCount: number,
-  domainLabel?: string,
+  scopeLabel: string,
 ): AudioSegment {
   if (locale === "es") {
-    const scopePart = domainLabel
-      ? `Dominio ${domainLabel}`
-      : "Banco completo";
     return {
       type: "speech",
       text: cleanTextForTts(
-        `Simulador de audio ${track.title.es}. ${scopePart}. ${questionCount} preguntas de recuperación activa.`,
+        `Simulador de audio ${track.title.es}. ${scopeLabel}. ${questionCount} preguntas de recuperación activa.`,
       ),
     };
   }
 
-  const scopePart = domainLabel ? `Domain ${domainLabel}` : "Full bank";
   return {
     type: "speech",
     text: cleanTextForTts(
-      `Audio drill for ${track.title.en}. ${scopePart}. ${questionCount} active recall questions.`,
+      `Audio drill for ${track.title.en}. ${scopeLabel}. ${questionCount} active recall questions.`,
     ),
   };
 }
@@ -130,20 +136,31 @@ export function buildAudioManifest(
   options: AudioManifestOptions = {},
 ): AudioManifest {
   const langSelection = options.lang ?? "both";
+  const examSelection: AudioExamSelection = options.exam ?? "all";
   const pauseSeconds = Math.max(1, Math.round(options.pauseSeconds ?? 5));
   const includeCode = options.includeCode ?? false;
 
   const locales: readonly Locale[] =
     langSelection === "both" ? ["es", "en"] : [langSelection];
 
+  const targetExamSets: readonly ExamSetNumber[] =
+    examSelection === "all"
+      ? EXAM_SETS.filter((setNum) =>
+          track.questions.some((q) => q.examSet === setNum),
+        )
+      : [examSelection];
+
+  const scopedQuestions = track.questions.filter((q) =>
+    targetExamSets.includes(q.examSet),
+  );
   const eligibleQuestions = includeCode
-    ? track.questions
-    : track.questions.filter((q) => !q.codeSnippet);
+    ? scopedQuestions
+    : scopedQuestions.filter((q) => !q.codeSnippet);
 
   const packs: AudioTrackPack[] = [];
 
   for (const locale of locales) {
-    // Domain packs
+    // Domain packs (for the selected exam set scope)
     for (const domain of track.domains) {
       const domainQuestions = eligibleQuestions.filter(
         (q) => q.domainId === domain.id,
@@ -152,12 +169,17 @@ export function buildAudioManifest(
         continue;
       }
 
+      const domainScopeLabel =
+        locale === "es"
+          ? `Dominio ${domain.code}: ${domain.name[locale]}`
+          : `Domain ${domain.code}: ${domain.name[locale]}`;
+
       const segments: AudioSegment[] = [
         buildPackIntroSegment(
           track,
           locale,
           domainQuestions.length,
-          `${domain.code}: ${domain.name[locale]}`,
+          domainScopeLabel,
         ),
         { type: "silence", seconds: BETWEEN_QUESTIONS_PAUSE_SECONDS },
       ];
@@ -190,23 +212,39 @@ export function buildAudioManifest(
       });
     }
 
-    // Full-bank pack
-    if (eligibleQuestions.length > 0) {
-      const allSegments: AudioSegment[] = [
-        buildPackIntroSegment(track, locale, eligibleQuestions.length),
+    // Exam-scoped packs (max 60 questions per exam set)
+    for (const examSet of targetExamSets) {
+      const examQuestions = eligibleQuestions
+        .filter((q) => q.examSet === examSet)
+        .slice(0, MAX_QUESTIONS_PER_EXAM_PACK);
+
+      if (examQuestions.length === 0) {
+        continue;
+      }
+
+      const examScopeLabel =
+        locale === "es" ? `Examen ${examSet}` : `Exam ${examSet}`;
+
+      const examSegments: AudioSegment[] = [
+        buildPackIntroSegment(
+          track,
+          locale,
+          examQuestions.length,
+          examScopeLabel,
+        ),
         { type: "silence", seconds: BETWEEN_QUESTIONS_PAUSE_SECONDS },
       ];
 
-      for (let i = 0; i < eligibleQuestions.length; i += 1) {
-        const question = eligibleQuestions[i];
+      for (let i = 0; i < examQuestions.length; i += 1) {
+        const question = examQuestions[i];
         if (!question) {
           continue;
         }
-        allSegments.push(
+        examSegments.push(
           ...buildQuestionSegments(
             question,
             i,
-            eligibleQuestions.length,
+            examQuestions.length,
             locale,
             pauseSeconds,
           ),
@@ -214,12 +252,13 @@ export function buildAudioManifest(
       }
 
       packs.push({
-        filename: buildAudioFilename(track.id, locale),
+        filename: buildExamAudioFilename(track.id, locale, examSet),
         trackId: track.id,
         locale,
-        scope: "all",
-        questionCount: eligibleQuestions.length,
-        segments: allSegments,
+        scope: "exam",
+        examSet,
+        questionCount: examQuestions.length,
+        segments: examSegments,
       });
     }
   }
@@ -227,6 +266,7 @@ export function buildAudioManifest(
   return {
     schemaVersion: 1,
     trackId: track.id,
+    exam: examSelection,
     includeCode,
     pauseSeconds,
     packs,

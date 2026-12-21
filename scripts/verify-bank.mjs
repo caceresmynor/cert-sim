@@ -1,4 +1,5 @@
 import { MESSAGES } from "../src/i18n/messages.ts";
+import { detectTrackBankDuplicates } from "../src/shared/duplicateDetector.ts";
 import { lintTrackBankEditorial } from "../src/shared/editorialLinter.ts";
 import { validateTrackBank } from "../src/shared/trackSchema.ts";
 import { TRACKS } from "../src/tracks/registry.ts";
@@ -17,6 +18,11 @@ for (const violation of editorialViolations) {
   errors.push(`[editorial:${violation.rule}] ${violation.message}`);
 }
 
+const duplicateViolations = detectTrackBankDuplicates(TRACKS);
+for (const violation of duplicateViolations) {
+  errors.push(`[duplicate:${violation.rule}] ${violation.message}`);
+}
+
 if (errors.length > 0 || !report.ok) {
   console.error("Bank verification FAILED:");
   for (const error of errors) {
@@ -32,4 +38,5 @@ for (const summary of report.trackSummaries) {
   );
 }
 console.log(`  - editorial linter: 0 violations`);
+console.log(`  - duplicate detector: 0 collisions`);
 console.log(`  - i18n dictionary: ${enKeys.length} keys with 100% EN/ES parity`);

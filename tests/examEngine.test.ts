@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPracticeQuestionOrder,
   computeExamProgress,
   computeExamReport,
   createExamSession,
   formatTimer,
+  getAvailableExamSets,
   gradeQuestion,
 } from "../src/engine/examEngine.ts";
-import type { ExamQuestion } from "../src/shared/trackSchema.ts";
+import type {
+  CertificationTrack,
+  ExamQuestion,
+} from "../src/shared/trackSchema.ts";
 import { terraform004Track } from "../src/tracks/terraform-004/index.ts";
 
 function createSeededRandom(seed: number): () => number {
@@ -19,8 +24,12 @@ function createSeededRandom(seed: number): () => number {
 
 describe("Timed Exam Engine (examEngine.ts)", () => {
   it("creates deterministic shuffled sessions preserving 100% of questions without duplicates", () => {
-    const unshuffled = createExamSession(terraform004Track, { shuffle: false });
+    const unshuffled = createExamSession(terraform004Track, {
+      examSet: 1,
+      shuffle: false,
+    });
     expect(unshuffled.trackId).toBe("terraform-004");
+    expect(unshuffled.examSet).toBe(1);
     expect(unshuffled.durationSeconds).toBe(terraform004Track.examDurationMinutes * 60);
     expect(unshuffled.passingScorePercent).toBe(70);
     expect(unshuffled.shuffled).toBe(false);
@@ -29,10 +38,12 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     );
 
     const shuffledA = createExamSession(terraform004Track, {
+      examSet: 1,
       shuffle: true,
       random: createSeededRandom(42),
     });
     const shuffledB = createExamSession(terraform004Track, {
+      examSet: 1,
       shuffle: true,
       random: createSeededRandom(42),
     });
@@ -42,10 +53,72 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
 
     expect(idsA).toEqual(idsB);
     expect(idsA).not.toEqual(terraform004Track.questions.map((q) => q.id));
-    expect(new Set(idsA).size).toBe(terraform004Track.questions.length);
+    expect(new Set(idsA).size).toBe(60);
     expect([...idsA].sort()).toEqual(
       terraform004Track.questions.map((q) => q.id).sort(),
     );
+  });
+
+  it("supports Practice random vs sequential ordering without losing/duplicating questions and keeping options fixed", () => {
+    const originalIds = terraform004Track.questions.map((q) => q.id);
+    const originalOptionsById = new Map(
+      terraform004Track.questions.map((q) => [q.id, q.options.map((o) => o.id)]),
+    );
+
+    const sequentialOrder = buildPracticeQuestionOrder(
+      terraform004Track.questions,
+      "sequential",
+    );
+    expect(sequentialOrder).toEqual(originalIds);
+
+    const randomOrder = buildPracticeQuestionOrder(
+      terraform004Track.questions,
+      "random",
+      createSeededRandom(99),
+    );
+    expect(randomOrder).toHaveLength(60);
+    expect(new Set(randomOrder).size).toBe(60);
+    expect(randomOrder).not.toEqual(originalIds);
+    expect([...randomOrder].sort()).toEqual([...originalIds].sort());
+
+    // Options A/B/C/D inside every question remain untouched and in their fixed order
+    for (const question of terraform004Track.questions) {
+      expect(question.options.map((o) => o.id)).toEqual(
+        originalOptionsById.get(question.id),
+      );
+    }
+  });
+
+  it("auto-detects available exam sets and unlocks 60-question random mock when >60 questions exist", () => {
+    const currentSets = getAvailableExamSets(terraform004Track);
+    expect(currentSets).toEqual([{ id: 1, questionCount: 60 }]);
+
+    const syntheticExam2: ExamQuestion[] = terraform004Track.questions.map(
+      (q, index) => ({
+        ...q,
+        id: `TF004-D1-${String(200 + index).padStart(3, "0")}`,
+        examSet: 2,
+      }),
+    );
+    const expandedTrack: CertificationTrack = {
+      ...terraform004Track,
+      questions: [...terraform004Track.questions, ...syntheticExam2],
+    };
+
+    const expandedSets = getAvailableExamSets(expandedTrack);
+    expect(expandedSets).toEqual([
+      { id: 1, questionCount: 60 },
+      { id: 2, questionCount: 60 },
+      { id: "random", questionCount: 60 },
+    ]);
+
+    const randomMock = createExamSession(expandedTrack, {
+      examSet: "random",
+      random: createSeededRandom(7),
+    });
+    expect(randomMock.examSet).toBe("random");
+    expect(randomMock.questions).toHaveLength(60);
+    expect(new Set(randomMock.questions.map((q) => q.id)).size).toBe(60);
   });
 
   it("enforces exact grading across single-choice, multiple-select (no partial credit), and true-false", () => {
@@ -131,11 +204,11 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     expect(passReport.avgSecondsPerQuestion).toBe(12);
   });
 
-  it("computes exact 8-domain breakdown with needsReview flags", () => {
+  it("computes exact 8-domain breakdown with needsReview flags across 60 questions", () => {
     const answers: Record<string, readonly string[]> = {};
     const flags: Record<string, boolean> = {};
 
-    // Answer all questions correctly EXCEPT all questions in domains 1 and 4
+    // Answer all questions correctly EXCEPT all questions in domains 1 (7q) and 4 (8q) -> 15 missed, 45/60 = 75%
     const failDomains = new Set(["iac-concepts", "terraform-configuration"]);
     for (const question of terraform004Track.questions) {
       if (failDomains.has(question.domainId)) {
@@ -154,27 +227,27 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
       terraform004Track.questions,
       answers,
       flags,
-      640,
+      900,
     );
 
     expect(report.domainBreakdown).toHaveLength(8);
-    expect(report.correctCount).toBe(30);
-    expect(report.totalQuestions).toBe(40);
+    expect(report.correctCount).toBe(45);
+    expect(report.totalQuestions).toBe(60);
     expect(report.scorePercent).toBe(75);
     expect(report.passed).toBe(true);
-    expect(report.elapsedSeconds).toBe(640);
-    expect(report.avgSecondsPerQuestion).toBe(16);
-    expect(report.flaggedCount).toBe(10);
-    expect(report.incorrectQuestionIds).toHaveLength(10);
+    expect(report.elapsedSeconds).toBe(900);
+    expect(report.avgSecondsPerQuestion).toBe(15);
+    expect(report.flaggedCount).toBe(15);
+    expect(report.incorrectQuestionIds).toHaveLength(15);
 
     for (const domainDiag of report.domainBreakdown) {
-      expect(domainDiag.total).toBe(5);
+      expect(domainDiag.total).toBeGreaterThanOrEqual(7);
       if (failDomains.has(domainDiag.domainId)) {
         expect(domainDiag.correct).toBe(0);
         expect(domainDiag.percent).toBe(0);
         expect(domainDiag.needsReview).toBe(true);
       } else {
-        expect(domainDiag.correct).toBe(5);
+        expect(domainDiag.correct).toBe(domainDiag.total);
         expect(domainDiag.percent).toBe(100);
         expect(domainDiag.needsReview).toBe(false);
       }
@@ -205,10 +278,10 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     );
 
     expect(progress).toEqual({
-      totalQuestions: 40,
+      totalQuestions: 60,
       answeredCount: 2,
       flaggedCount: 2,
-      unansweredCount: 38,
+      unansweredCount: 58,
     });
 
     expect(formatTimer(3600)).toBe("60:00");

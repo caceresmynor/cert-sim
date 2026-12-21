@@ -23,18 +23,19 @@ Launching with **HashiCorp Certified: Terraform Associate (004)** aligned to **T
 cert-sim/
 ├── src/
 │   ├── shared/
-│   │   ├── trackSchema.ts        # Multi-track Zod contract + anti-hallucination gates
+│   │   ├── trackSchema.ts        # Multi-track Zod contract + examSet (1|2|3) + anti-hallucination gates
 │   │   ├── editorialLinter.ts    # Automated Spanish editorial linter (anti-calque & length checks)
-│   │   └── udemyCsv.ts           # Zero-dependency Udemy Practice Test CSV exporter (CWE-1236 safe)
+│   │   ├── duplicateDetector.ts  # Deterministic anti-duplicate detector (exact, Jaccard >= 0.60, domain fact >= 0.70)
+│   │   └── udemyCsv.ts           # Zero-dependency Udemy Practice Test CSV exporter (CWE-1236 safe, --exam support)
 │   ├── tracks/
 │   │   ├── registry.ts           # Modular track registry (auto-selector UI at >= 2 tracks)
 │   │   └── terraform-004/
 │   │       ├── blueprint.ts      # 8 official Terraform Associate (004) domains & URLs
-│   │       ├── questions/        # 8 domain modules (domain1.ts..domain8.ts) — 40 verified free questions
+│   │       ├── questions/        # 8 domain modules (domain1.ts..domain8.ts) — 60 verified free questions (Exam 1)
 │   │       └── index.ts
 │   ├── engine/
 │   │   ├── grading.ts            # Pure deterministic grading & live score summary
-│   │   └── examEngine.ts         # Timed exam sessions, Fisher-Yates shuffle & domain diagnostics
+│   │   └── examEngine.ts         # Multi-exam-set sessions, Fisher-Yates randomization & domain diagnostics
 │   ├── i18n/
 │   │   ├── messages.ts           # Strictly typed ES/EN dictionary (compile-time parity)
 │   │   ├── index.ts              # Defensive localStorage ("cert-sim-lang") + navigator detection
@@ -48,13 +49,13 @@ cert-sim/
 │   ├── main.tsx
 │   └── index.css                 # Suite Contract dark-first CSS tokens + light @media print
 ├── scripts/
-│   ├── verify-bank.mjs           # Schema, prefix allowlist, objectiveId, EN/ES parity & coverage gate
+│   ├── verify-bank.mjs           # Schema, prefix allowlist, objectiveId, editorial linter, duplicate detector & EN/ES parity
 │   ├── verify-doc-links.mjs      # Native Node fetch HTTP 200 OK verifier for all officialDocUrl entries
-│   └── export-udemy-csv.mjs      # CLI exporter to Udemy bulk-upload Practice Test CSV
+│   └── export-udemy-csv.mjs      # CLI exporter to Udemy bulk-upload Practice Test CSV (--exam=1|2|3|all)
 ├── public/
 │   ├── _headers                  # Strict CSP, HSTS, nosniff, DENY, no-referrer, Permissions-Policy
 │   └── favicon.svg
-└── tests/                        # Vitest contract, i18n, grading, CSV/CWE-1236, and Worker tests
+└── tests/                        # Vitest contract, duplicate detector, i18n, grading, CSV/CWE-1236, and Worker tests
 ```
 
 ---
@@ -72,7 +73,7 @@ npm run dev
 
 ```bash
 npm run typecheck         # Strict TypeScript across app, worker, and node tsconfigs
-npm run verify:bank       # Zod schema + allowedDocPrefixes + objectiveId + EN/ES parity + coverage
+npm run verify:bank       # Zod schema + allowedDocPrefixes + objectiveId + editorial linter + duplicate detector + EN/ES parity
 npm run verify:links      # HTTP 200 OK audit across every officialDocUrl
 npm test                  # Vitest unit & contract test suite
 npm run build             # Vite production bundle + Cloudflare Worker build
@@ -84,25 +85,25 @@ npx wrangler deploy --dry-run
 
 ## Exporting to Udemy Practice Tests CSV
 
-Export any registered track in `en` or `es` using Udemy's 17-column bulk-upload format (`Question`, `Question Type`, `Answer Option 1..6`, `Explanation 1..6`, `Correct Response`, `Overall Explanation`, `Domain`) with built-in **CWE-1236** formula-injection neutralization:
+Export any registered track (full bank or a specific 60-question `--exam=1|2|3`) in `en` or `es` using Udemy's 17-column bulk-upload format (`Question`, `Question Type`, `Answer Option 1..6`, `Explanation 1..6`, `Correct Response`, `Overall Explanation`, `Domain`) with built-in **CWE-1236** formula-injection neutralization:
 
 ```bash
-# Print English CSV to stdout
-npm run export:udemy -- terraform-004 en
+# Print English Exam 1 CSV to stdout
+npm run export:udemy -- --track=terraform-004 --locale=en --exam=1
 
-# Write Spanish CSV to a file
-npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terraform-004-es.csv
+# Write Spanish Exam 1 CSV to a file
+npm run export:udemy -- --track=terraform-004 --locale=es --exam=1 --out=exports/terraform-004-es-exam-01.csv
 ```
 
 ---
 
 ## Adding a New Certification Track
 
-1. Create `src/tracks/<track-slug>/blueprint.ts`, `seedQuestions.ts`, and `index.ts` implementing `CertificationTrack` (`src/shared/trackSchema.ts`).
+1. Create `src/tracks/<track-slug>/blueprint.ts`, `questions/`, and `index.ts` implementing `CertificationTrack` (`src/shared/trackSchema.ts`).
 2. Declare a strict HTTPS `allowedDocPrefixes` allowlist for that vendor's official documentation.
-3. Set `officialExamLanguage` (`"en"` or `"es"`) and tag each question with `accessTier` (`"free"` or `"pro"`).
+3. Set `officialExamLanguage` (`"en"` or `"es"`), tag each question with `examSet` (`1 | 2 | 3`, up to 60 questions per exam set) and `accessTier` (`"free"` or `"pro"`).
 4. Register the track in `src/tracks/registry.ts`. Once 2 or more tracks are registered, the UI automatically renders the track selector in the exam banner.
-5. Run `npm run verify:bank`, `npm run verify:links`, and `npm test` to verify 100% schema, domain coverage, and live HTTP `200 OK` link compliance.
+5. Run `npm run verify:bank`, `npm run verify:links`, and `npm test` to verify 100% schema, domain coverage, zero duplicates, and live HTTP `200 OK` link compliance.
 
 ---
 
@@ -111,7 +112,7 @@ npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terrafor
 | Control | Implementation |
 | --- | --- |
 | **Zero Outbound HTTP in Runtime** | The Cloudflare Worker (`src/worker/`) performs zero `fetch()` calls. `connect-src 'self'` is enforced in `public/_headers`. |
-| **Zero-PII** | No user accounts, cookies, IP logging, `User-Agent` logging, or analytics in Phase 1. The only browser storage key is `cert-sim-lang` (`'es' \| 'en'`). |
+| **Zero-PII** | No user accounts, cookies, IP logging, `User-Agent` logging, or analytics. Browser storage is strictly limited to `cert-sim-lang` (`'es' \| 'en'`) and optional local in-progress exam recovery (`cert-sim-exam-v1:<trackId>`). |
 | **Zero Speculative Bindings** | `wrangler.jsonc` declares no D1/KV/R2/Turnstile bindings and keeps `"previews": {}` empty. |
 | **Strict Security Headers** | `public/_headers` and `securityHeadersMiddleware` enforce strict CSP (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and restrictive `Permissions-Policy`. |
 | **XSS & Formula Injection Defense** | Zero `dangerouslySetInnerHTML`, zero `any`/`@ts-ignore`/`@ts-expect-error`, and strict CWE-1236 CSV neutralization for cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` (even after leading spaces/control chars). |
@@ -120,21 +121,20 @@ npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terrafor
 
 ## Audio Drill MP3 Packs (`ES` / `EN`)
 
-`cert-sim` includes a pure-language (`es` and `en`) active-recall **Audio Drill MP3** pipeline designed for screen-free study:
+`cert-sim` includes a pure-language (`es` and `en`) active-recall **Audio Drill MP3** pipeline scoped by exam set (max 60 questions per exam pack) and by domain:
 
-- **UI downloads:** Practice mode and Exam Coverage expose direct `<a target="_blank" rel="noopener noreferrer">` links to GitHub Release `audio-latest` (`<trackId>-<locale>-all.mp3` and `<trackId>-<locale>-domain-0N.mp3`) with zero runtime `fetch` calls.
+- **UI downloads:** Practice mode and Exam Coverage expose direct `<a target="_blank" rel="noopener noreferrer">` links to GitHub Release `audio-latest` (`<trackId>-<locale>-exam-0<E>.mp3` and `<trackId>-<locale>-domain-0<N>.mp3`) with zero runtime `fetch` calls.
 - **Active-recall structure:** Each question reads the prompt and options, inserts a real silence pause (default `5 s`), and then announces the correct answer, full explanation, and verified fact. Questions with long HCL `codeSnippet` blocks are excluded by default (`--include-code=false`).
-- **Dual-engine synthesis (`--engine piper|edge`):**
-  - **GitHub Actions (offline CPU):** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`) to synthesize mono `64k / 24kHz` MP3 packs **100% offline** via `scripts/build-audio-mp3.py --engine piper` (**Piper TTS** + `ffmpeg`, defaults `en_US-lessac-medium` and `es_MX-ald-medium` with cached `.piper-voices` models) and publish to the `audio-latest` release (`--latest=false`).
-  - **Local / Termux (high-quality neural voices):** Run `./scripts/publish-audio-edge.sh` from Linux, WSL2, or Termux (Android ARM64) to generate with **`edge-tts`** (`en-US-AndrewNeural` / `es-MX-JorgeNeural`) and publish directly to `audio-latest` (`--latest=false`). Automatically sets `ESBUILD_BINARY_PATH` when a system `esbuild` binary is present.
-  - Both engines synthesize domain MP3s once and concatenate `<trackId>-<locale>-all.mp3` with `2 s` of silence between domains.
+- **Incremental `--exam` & dual-engine synthesis (`--engine piper|edge`):**
+  - **GitHub Actions (offline CPU):** Trigger `.github/workflows/generate-audio.yml` (`workflow_dispatch`, with `exam: all|1|2|3`) to synthesize mono `64k / 24kHz` MP3 packs **100% offline** via `scripts/build-audio-mp3.py --engine piper` (**Piper TTS** + `ffmpeg`, defaults `en_US-lessac-medium` and `es_MX-ald-medium` with cached `.piper-voices` models) and publish to the `audio-latest` release (`--latest=false`).
+  - **Local / Termux (high-quality neural voices):** Run `./scripts/publish-audio-edge.sh --exam 1` from Linux, WSL2, or Termux (Android ARM64) to generate incrementally with **`edge-tts`** (`en-US-AndrewNeural` / `es-MX-JorgeNeural`) and publish directly to `audio-latest` (`--latest=false`). Automatically sets `ESBUILD_BINARY_PATH` when a system `esbuild` binary is present.
 
 ```bash
-# Dry-run manifest generation locally (no TTS or network required)
-npm run export:audio-manifest -- --track=terraform-004 --lang=both --pause=5 --include-code=false --out=dist-audio/manifest.json
+# Dry-run Exam 1 manifest generation locally (no TTS or network required)
+npm run export:audio-manifest -- --track=terraform-004 --lang=both --exam=1 --pause=5 --include-code=false --out=dist-audio/manifest.json
 
-# Generate & publish high-quality edge-tts packs from local machine or Termux
-./scripts/publish-audio-edge.sh --track terraform-004 --lang both --pause 5
+# Generate & publish Exam 1 high-quality edge-tts packs from local machine or Termux
+./scripts/publish-audio-edge.sh --track terraform-004 --lang both --exam 1 --pause 5
 ```
 
 ---
@@ -144,8 +144,8 @@ npm run export:audio-manifest -- --track=terraform-004 --lang=both --pause=5 --i
 - **Phase 1 (`v0.1.0` — Shipped):** Multi-track anti-hallucination schema, Terraform Associate (004) on Terraform 1.12 (8 domains, 16 verified free questions), bilingual `ES / EN` + per-question official language toggle, Exam Coverage view, Udemy CSV exporter, and Cloudflare Workers deployment baseline.
 - **Phase 2A (`v0.2.0` — Shipped):** Timed Exam Mode (`60 min` countdown, pause curtain, auto-submit), mark-for-review flags, interactive 4-state question navigator with quick filters, `PASS / FAIL` verdict & 8-domain diagnostic breakdown, filtered post-exam review, and one-click *"Practice missed questions"* flow.
 - **Phase 2B (`v0.3.0` — Shipped):** Automated Spanish editorial linter in `verify:bank`, modular per-domain question architecture (`questions/domain1..8.ts`), polished seed explanations, and expanded verified bank of **40 Terraform Associate (004) questions (5 per domain)** with 100% HTTP `200 OK` official docs verification.
-- **Phase 3 (`v0.4.0` — Current):** Explicit domain question-count labels, safe `<InlineCodeText>` rendering without raw backticks, defensive Zero-PII `localStorage` persistence for active exam sessions, and automated pure `ES` / `EN` **Audio Drill MP3** generation & UI download links via GitHub Releases (`audio-latest`).
-- **Phase 4 (`v1.0.0`):** Additional certification tracks and optional `pro` tier unlock flow utilizing the existing `accessTier: 'free' | 'pro'` schema contract while preserving Zero-PII practice mode.
+- **Phase 3 (`v0.4.0` — Shipped):** Explicit domain question-count labels, safe `<InlineCodeText>` rendering without raw backticks, defensive Zero-PII `localStorage` persistence for active exam sessions, and dual-engine pure `ES` / `EN` **Audio Drill MP3** generation & UI download links via GitHub Releases (`audio-latest`).
+- **Phase 4 (`v0.5.0` — Current):** Multi-exam-set architecture (`examSet: 1 | 2 | 3`), deterministic anti-duplicate detector in `verify:bank`, **Exam 1 complete with 60 verified questions** across all 8 domains (53/53 HTTP `200 OK` official doc URLs), default Fisher-Yates randomization + Shuffle/Sequential toggle in Practice mode, Exam Set selector in Exam mode, and incremental `--exam` support for Audio Drill MP3s (`exam-01.mp3`) and Udemy CSV exports.
 
 ---
 

@@ -22,27 +22,39 @@ describe("Multi-track anti-hallucination schema contract", () => {
       trackId: "terraform-004",
       domainCount: 8,
       coveredDomains: 8,
-      questionCount: 40,
+      questionCount: 60,
     });
   });
 
-  it("verifies terraform-004 integrity: 8 domains, 5 free questions per domain, mixed types", () => {
+  it("verifies terraform-004 integrity: 8 domains, 60 free questions in examSet 1, mixed types", () => {
     expect(terraform004Track.id).toBe("terraform-004");
     expect(terraform004Track.examCode).toBe("TA-004");
     expect(terraform004Track.versionTag).toBe("Terraform 1.12");
     expect(terraform004Track.officialExamLanguage).toBe("en");
     expect(terraform004Track.domains).toHaveLength(8);
-    expect(terraform004Track.questions).toHaveLength(40);
+    expect(terraform004Track.questions).toHaveLength(60);
+
+    const expectedCounts: Record<string, number> = {
+      "iac-concepts": 7,
+      "terraform-fundamentals": 7,
+      "core-workflow": 8,
+      "terraform-configuration": 8,
+      "terraform-modules": 7,
+      "state-management": 8,
+      "maintain-infrastructure": 7,
+      "hcp-terraform": 8,
+    };
 
     for (const domain of terraform004Track.domains) {
       const domainQuestions = terraform004Track.questions.filter(
         (q) => q.domainId === domain.id,
       );
-      expect(domainQuestions).toHaveLength(5);
+      expect(domainQuestions).toHaveLength(expectedCounts[domain.id] ?? 0);
     }
 
     for (const question of terraform004Track.questions) {
       expect(question.accessTier).toBe("free");
+      expect(question.examSet).toBe(1);
     }
 
     const types = new Set(terraform004Track.questions.map((q) => q.type));
@@ -51,7 +63,7 @@ describe("Multi-track anti-hallucination schema contract", () => {
     expect(types.has("true-false")).toBe(true);
 
     const uniqueUrls = collectTrackDocUrls(terraform004Track);
-    expect(uniqueUrls.length).toBeGreaterThanOrEqual(16);
+    expect(uniqueUrls.length).toBeGreaterThanOrEqual(40);
     for (const url of uniqueUrls) {
       expect(
         terraform004Track.allowedDocPrefixes.some((prefix) => url.startsWith(prefix)),

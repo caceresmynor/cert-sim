@@ -3,6 +3,7 @@ import type { ExamQuestion } from "../../../shared/trackSchema.ts";
 export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
   {
     id: "TF004-D6-001",
+    examSet: 1,
     domainId: "state-management",
     objectiveId: "6b",
     type: "single-choice",
@@ -55,6 +56,7 @@ export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D6-002",
+    examSet: 1,
     domainId: "state-management",
     objectiveId: "6d",
     type: "single-choice",
@@ -114,6 +116,7 @@ export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D6-003",
+    examSet: 1,
     domainId: "state-management",
     objectiveId: "6c",
     type: "multiple-select",
@@ -166,6 +169,7 @@ export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D6-004",
+    examSet: 1,
     domainId: "state-management",
     objectiveId: "6d",
     type: "single-choice",
@@ -222,6 +226,7 @@ export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
   },
   {
     id: "TF004-D6-005",
+    examSet: 1,
     domainId: "state-management",
     objectiveId: "6d",
     type: "single-choice",
@@ -270,6 +275,167 @@ export const DOMAIN_6_QUESTIONS: readonly ExamQuestion[] = [
     explanation: {
       en: "Option A is correct: `terraform apply -refresh-only` generates a reviewable refresh-only plan showing changes made outside Terraform and, once approved, updates only the state file without modifying remote objects. Option B is incorrect because `-replace` forces destroying and recreating a specific resource. Option C is incorrect because `terraform validate` never inspects remote state or cloud APIs. Option D is incorrect because `terraform init -reconfigure` reinitializes backend configuration without refreshing resource drift.",
       es: "La opción A es correcta: `terraform apply -refresh-only` genera un plan revisable en modo solo-refresco que muestra los cambios realizados fuera de Terraform y, tras la aprobación, actualiza únicamente el archivo de state sin modificar los objetos remotos. La opción B es incorrecta porque `-replace` fuerza la destrucción y recreación de un recurso específico. La opción C es incorrecta porque `terraform validate` nunca consulta el state ni APIs remotas. La opción D es incorrecta porque `terraform init -reconfigure` reinicializa el backend sin refrescar el drift de recursos.",
+    },
+  },
+  {
+    id: "TF004-D6-006",
+    examSet: 1,
+    domainId: "state-management",
+    objectiveId: "6a",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl: "https://developer.hashicorp.com/terraform/language/backend/local",
+    officialDocTitle: "Backend Type: local",
+    verifiedFact: {
+      en: "When no backend or cloud block is configured, Terraform defaults to the local backend, storing state in terraform.tfstate in the working directory and saving the previous version in terraform.tfstate.backup.",
+      es: "Cuando no se configura un bloque backend ni cloud, Terraform usa el backend local por defecto, guardando el state en terraform.tfstate dentro del directorio de trabajo y conservando la versión previa en terraform.tfstate.backup.",
+    },
+    prompt: {
+      en: "When you run `terraform apply` in a directory that has neither a `backend` block nor a `cloud` block, where does Terraform store state by default?",
+      es: "Cuando ejecutas `terraform apply` en un directorio que no tiene ni bloque `backend` ni bloque `cloud`, ¿dónde almacena Terraform el state por defecto?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "In a local `terraform.tfstate` file in the current working directory (with the prior version saved to `terraform.tfstate.backup`).",
+          es: "En un archivo local `terraform.tfstate` en el directorio de trabajo actual (guardando la versión anterior en `terraform.tfstate.backup`).",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Automatically inside an encrypted HCP Terraform workspace under your GitHub username.",
+          es: "Automáticamente dentro de un workspace cifrado de HCP Terraform bajo tu usuario de GitHub.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Inside `.terraform.lock.hcl` alongside provider checksums.",
+          es: "Dentro de `.terraform.lock.hcl` junto con los checksums de los providers.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Terraform refuses to run `terraform apply` until a remote backend is explicitly declared.",
+          es: "Terraform rechaza ejecutar `terraform apply` hasta que se declare explícitamente un backend remoto.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: by default Terraform uses the `local` backend, writing state to `terraform.tfstate` in the working directory and preserving the previous snapshot in `terraform.tfstate.backup`. Option B is incorrect because HCP Terraform requires an explicit `cloud` block. Option C is incorrect because `.terraform.lock.hcl` only tracks provider dependencies. Option D is incorrect because Terraform works out of the box with the local backend.",
+      es: "La opción A es correcta: por defecto Terraform utiliza el backend `local`, escribiendo el state en `terraform.tfstate` en el directorio de trabajo y preservando la copia anterior en `terraform.tfstate.backup`. La opción B es incorrecta porque HCP Terraform requiere declarar un bloque `cloud`. La opción C es incorrecta porque `.terraform.lock.hcl` solo registra dependencias de providers. La opción D es incorrecta porque Terraform funciona sin configuración adicional usando el backend local.",
+    },
+  },
+  {
+    id: "TF004-D6-007",
+    examSet: 1,
+    domainId: "state-management",
+    objectiveId: "6b",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/cli/commands/force-unlock",
+    officialDocTitle: "Command: terraform force-unlock",
+    verifiedFact: {
+      en: "If a crashed process leaves a remote state lock stuck after automatic unlocking fails, terraform force-unlock <LOCK_ID> manually releases that specific lock.",
+      es: "Si un proceso interrumpido deja un state lock remoto atascado tras fallar el desbloqueo automático, terraform force-unlock <LOCK_ID> libera manualmente ese bloqueo específico.",
+    },
+    prompt: {
+      en: "A CI runner crashed mid-apply and left a remote backend state lock orphaned. After confirming no other Terraform run is active, which command manually releases the stuck lock using the ID shown in the error output?",
+      es: "Un runner de CI falló en medio de un apply y dejó un state lock remoto huérfano. Tras confirmar que no hay otra ejecución activa de Terraform, ¿qué comando libera manualmente el bloqueo atascado usando el ID mostrado en el error?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "terraform force-unlock <LOCK_ID>",
+          es: "terraform force-unlock <LOCK_ID>",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "terraform init -unlock",
+          es: "terraform init -unlock",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "terraform state rm lock",
+          es: "terraform state rm lock",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "terraform workspace reset",
+          es: "terraform workspace reset",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `terraform force-unlock <LOCK_ID>` manually removes a stale lock when automatic unlocking failed, requiring the exact lock ID as a safeguard. Options B, C, and D are invalid or unrelated commands (`terraform init` has no `-unlock` flag, `terraform state rm` removes resource addresses, and `terraform workspace` has no `reset` subcommand).",
+      es: "La opción A es correcta: `terraform force-unlock <LOCK_ID>` elimina manualmente un bloqueo atascado cuando el desbloqueo automático falló, exigiendo el ID exacto del bloqueo como salvaguarda. Las opciones B, C y D son comandos inválidos o no relacionados (`terraform init` no tiene `-unlock`, `terraform state rm` elimina direcciones de recursos y `terraform workspace` no tiene subcomando `reset`).",
+    },
+  },
+  {
+    id: "TF004-D6-008",
+    examSet: 1,
+    domainId: "state-management",
+    objectiveId: "6c",
+    type: "single-choice",
+    accessTier: "free",
+    officialDocUrl:
+      "https://developer.hashicorp.com/terraform/language/state/remote-state-data",
+    officialDocTitle: "The terraform_remote_state Data Source",
+    verifiedFact: {
+      en: "The terraform_remote_state data source retrieves only the root module output values from another Terraform configuration's remote state file; internal resources and child module outputs are not directly exposed.",
+      es: "El data source terraform_remote_state recupera únicamente los valores output del módulo raíz del state remoto de otra configuración de Terraform; los recursos internos y los outputs de módulos hijo no quedan expuestos directamente.",
+    },
+    prompt: {
+      en: "Workspace B uses a `terraform_remote_state` data source to read from Workspace A's remote state. Which values from Workspace A are accessible via `data.terraform_remote_state.<NAME>.outputs`?",
+      es: "El workspace B usa un data source `terraform_remote_state` para leer el state remoto del workspace A. ¿Qué valores del workspace A son accesibles mediante `data.terraform_remote_state.<NAME>.outputs`?",
+    },
+    options: [
+      {
+        id: "a",
+        text: {
+          en: "Only the values explicitly declared in root module `output` blocks of Workspace A.",
+          es: "Únicamente los valores declarados explícitamente en bloques `output` del módulo raíz del workspace A.",
+        },
+      },
+      {
+        id: "b",
+        text: {
+          en: "Every internal resource attribute in Workspace A, even without any `output` blocks declared.",
+          es: "Todos los atributos internos de cada recurso del workspace A, incluso sin declarar ningún bloque `output`.",
+        },
+      },
+      {
+        id: "c",
+        text: {
+          en: "Only `locals` values defined inside Workspace A's child modules.",
+          es: "Solo los valores `locals` definidos dentro de los módulos hijo del workspace A.",
+        },
+      },
+      {
+        id: "d",
+        text: {
+          en: "Write-only arguments (`*_wo`) and ephemeral resource attributes from Workspace A.",
+          es: "Argumentos write-only (`*_wo`) y atributos de recursos ephemeral del workspace A.",
+        },
+      },
+    ],
+    correctOptionIds: ["a"],
+    explanation: {
+      en: "Option A is correct: `terraform_remote_state` only exposes root module `output` values from the target state snapshot. Option B is incorrect because internal resource attributes are not directly addressable through `terraform_remote_state`. Option C is incorrect because `locals` are private to their module and never exported in state outputs. Option D is incorrect because ephemeral values and write-only arguments are never persisted to state.",
+      es: "La opción A es correcta: `terraform_remote_state` expone únicamente los valores `output` del módulo raíz de la instantánea de state objetivo. La opción B es incorrecta porque los atributos internos de recursos no se direccionan directamente mediante `terraform_remote_state`. La opción C es incorrecta porque los `locals` son privados a su módulo y nunca se exportan como outputs en el state. La opción D es incorrecta porque los valores ephemeral y argumentos write-only jamás se guardan en el state.",
     },
   },
 ];
