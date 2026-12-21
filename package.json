@@ -1,6 +1,6 @@
 {
   "name": "cert-sim",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Multi-track, bilingual (ES/EN) certification exam simulator backed by verified official docs on Cloudflare Workers — launching with Terraform Associate (004).",
@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "verify:bank": "node scripts/verify-bank.mjs",
     "verify:links": "node scripts/verify-doc-links.mjs",
-    "export:udemy": "node scripts/export-udemy-csv.mjs"
+    "export:udemy": "node scripts/export-udemy-csv.mjs",
+    "export:audio-manifest": "node scripts/export-audio-manifest.mjs"
   },
   "dependencies": {
     "hono": "^5.0.2",

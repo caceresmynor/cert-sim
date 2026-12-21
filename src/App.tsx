@@ -16,6 +16,12 @@ import {
 import { useI18n } from "./i18n/I18nContext.tsx";
 import type { ExamQuestion } from "./shared/trackSchema.ts";
 import { getDefaultTrack, getTrackById, TRACKS } from "./tracks/registry.ts";
+import {
+  clearExamSession,
+  loadExamSession,
+  saveExamSession,
+  type PersistedExamSession,
+} from "./utils/examStorage.ts";
 
 type ActiveTab = "simulator" | "coverage";
 type SimulatorMode = "practice" | "exam";
@@ -64,6 +70,8 @@ export function App() {
   const [examRemainingSeconds, setExamRemainingSeconds] = useState<number>(0);
   const [examIsPaused, setExamIsPaused] = useState<boolean>(false);
   const [examReport, setExamReport] = useState<ExamReport | null>(null);
+  const [savedExamSession, setSavedExamSession] =
+    useState<PersistedExamSession | null>(() => loadExamSession(getDefaultTrack()));
 
   const activeTrack = useMemo(
     () => getTrackById(activeTrackId) ?? getDefaultTrack(),
@@ -100,6 +108,45 @@ export function App() {
     };
   }, []);
 
+  // Auto-save active exam progress defensively to localStorage (Zero-PII)
+  useEffect(() => {
+    if (!examSession || examReport !== null || examRemainingSeconds <= 0) {
+      return;
+    }
+
+    const currentIndex = Math.max(
+      0,
+      examSession.questions.findIndex((q) => q.id === examCurrentQuestionId),
+    );
+
+    const normalizedAnswers: Record<string, string[]> = {};
+    for (const [qId, selected] of Object.entries(examAnswers)) {
+      normalizedAnswers[qId] = [...selected];
+    }
+
+    saveExamSession({
+      version: 1,
+      trackId: examSession.trackId,
+      questionOrder: examSession.questions.map((q) => q.id),
+      currentIndex,
+      answers: normalizedAnswers,
+      flags: { ...examFlags },
+      remainingSeconds: examRemainingSeconds,
+      durationSeconds: examSession.durationSeconds,
+      isPaused: examIsPaused,
+      shuffled: examSession.shuffled,
+      savedAt: Date.now(),
+    });
+  }, [
+    examSession,
+    examReport,
+    examCurrentQuestionId,
+    examAnswers,
+    examFlags,
+    examRemainingSeconds,
+    examIsPaused,
+  ]);
+
   const finalizeExam = useCallback(
     (remainingOverride?: number) => {
       if (!examSession) {
@@ -114,6 +161,8 @@ export function App() {
         examFlags,
         elapsedSeconds,
       );
+      clearExamSession(activeTrack.id);
+      setSavedExamSession(null);
       setExamReport(report);
       setExamIsPaused(false);
     },
@@ -171,6 +220,7 @@ export function App() {
     setExamAnswers({});
     setExamFlags({});
     setExamIsPaused(false);
+    setSavedExamSession(loadExamSession(nextTrack));
   }, []);
 
   const handleDomainChange = useCallback(
@@ -257,6 +307,8 @@ export function App() {
 
   // Exam mode handlers
   const handleStartExam = useCallback(() => {
+    clearExamSession(activeTrack.id);
+    setSavedExamSession(null);
     const nextSession = createExamSession(activeTrack, {
       shuffle: examShuffleEnabled,
     });
@@ -268,6 +320,47 @@ export function App() {
     setExamIsPaused(false);
     setExamReport(null);
   }, [activeTrack, examShuffleEnabled]);
+
+  const handleResumeSavedExam = useCallback(() => {
+    if (!savedExamSession) {
+      return;
+    }
+    const questionsById = new Map(activeTrack.questions.map((q) => [q.id, q]));
+    const restoredQuestions = savedExamSession.questionOrder
+      .map((id) => questionsById.get(id))
+      .filter((q): q is ExamQuestion => q !== undefined);
+
+    if (restoredQuestions.length !== activeTrack.questions.length) {
+      clearExamSession(activeTrack.id);
+      setSavedExamSession(null);
+      return;
+    }
+
+    const restoredSession: ExamSession = {
+      trackId: activeTrack.id,
+      questions: restoredQuestions,
+      durationSeconds: savedExamSession.durationSeconds,
+      passingScorePercent: activeTrack.passingScorePercent,
+      shuffled: savedExamSession.shuffled,
+    };
+
+    const currentQ =
+      restoredQuestions[savedExamSession.currentIndex] ?? restoredQuestions[0];
+
+    setExamSession(restoredSession);
+    setExamCurrentQuestionId(currentQ?.id ?? "");
+    setExamAnswers(savedExamSession.answers);
+    setExamFlags(savedExamSession.flags);
+    setExamRemainingSeconds(savedExamSession.remainingSeconds);
+    setExamIsPaused(savedExamSession.isPaused);
+    setExamReport(null);
+    setSavedExamSession(null);
+  }, [activeTrack, savedExamSession]);
+
+  const handleDiscardSavedExam = useCallback(() => {
+    clearExamSession(activeTrack.id);
+    setSavedExamSession(null);
+  }, [activeTrack.id]);
 
   const handleToggleExamOption = useCallback(
     (question: ExamQuestion, optionId: string) => {
@@ -298,12 +391,14 @@ export function App() {
   }, []);
 
   const handleNewExamAttempt = useCallback(() => {
+    clearExamSession(activeTrack.id);
+    setSavedExamSession(null);
     setExamSession(null);
     setExamReport(null);
     setExamAnswers({});
     setExamFlags({});
     setExamIsPaused(false);
-  }, []);
+  }, [activeTrack.id]);
 
   const handlePracticeMissed = useCallback(
     (missedQuestionIds: readonly string[]) => {
@@ -447,6 +542,9 @@ export function App() {
           <ExamModeView
             track={activeTrack}
             session={examSession}
+            savedSession={savedExamSession}
+            onResumeSavedExam={handleResumeSavedExam}
+            onDiscardSavedExam={handleDiscardSavedExam}
             shuffleEnabled={examShuffleEnabled}
             onToggleShuffle={() => setExamShuffleEnabled((prev) => !prev)}
             onStartExam={handleStartExam}

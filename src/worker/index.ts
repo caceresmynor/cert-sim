@@ -3,7 +3,7 @@ import { getTrackIds } from "../tracks/registry.ts";
 import { securityHeadersMiddleware } from "./middleware/securityHeaders.ts";
 
 export const SERVICE_NAME = "cert-sim";
-export const SERVICE_VERSION = "0.3.0";
+export const SERVICE_VERSION = "0.4.0";
 
 export const app = new Hono();
 

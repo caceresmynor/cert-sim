@@ -3,12 +3,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Headphones,
   Languages,
   RotateCcw,
   XCircle,
 } from "lucide-react";
 import { useMemo } from "react";
 import { gradeQuestion, summarizeSession } from "../engine/grading.ts";
+import {
+  formatAllDomainsOption,
+  formatDomainOption,
+} from "../i18n/index.ts";
 import { useI18n } from "../i18n/I18nContext.tsx";
 import type {
   CertificationTrack,
@@ -16,6 +21,8 @@ import type {
   Locale,
   QuestionType,
 } from "../shared/trackSchema.ts";
+import { buildAudioDownloadUrl } from "../utils/audioLinks.ts";
+import { InlineCodeText } from "./InlineCodeText.tsx";
 
 interface SimulatorViewProps {
   readonly track: CertificationTrack;
@@ -159,33 +166,73 @@ export function SimulatorView({
         </div>
       )}
 
-      {/* Control strip: domain filter + live score */}
+      {/* Control strip: domain filter + audio drill + live score */}
       <div className="no-print flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2.5">
-          <label
-            htmlFor="domain-filter"
-            className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]"
-          >
-            {messages.domainFilterLabel}
-          </label>
-          <select
-            id="domain-filter"
-            value={activeDomainId}
-            onChange={(event) => onDomainChange(event.target.value)}
-            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:w-72"
-          >
-            <option value="all">
-              {messages.domainFilterAll} ({poolQuestions.length})
-            </option>
-            {track.domains
-              .filter((domain) => (domainQuestionCounts.get(domain.id) ?? 0) > 0)
-              .map((domain) => (
-                <option key={domain.id} value={domain.id}>
-                  {domain.code}. {domain.name[locale]} (
-                  {domainQuestionCounts.get(domain.id) ?? 0})
-                </option>
-              ))}
-          </select>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            <label
+              htmlFor="domain-filter"
+              className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]"
+            >
+              {messages.domainFilterLabel}
+            </label>
+            <select
+              id="domain-filter"
+              value={activeDomainId}
+              onChange={(event) => onDomainChange(event.target.value)}
+              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:w-80"
+            >
+              <option value="all">
+                {formatAllDomainsOption(
+                  messages.domainFilterAll,
+                  poolQuestions.length,
+                  locale,
+                )}
+              </option>
+              {track.domains
+                .filter((domain) => (domainQuestionCounts.get(domain.id) ?? 0) > 0)
+                .map((domain) => (
+                  <option key={domain.id} value={domain.id}>
+                    {formatDomainOption(
+                      domain.code,
+                      domain.name[locale],
+                      domainQuestionCounts.get(domain.id) ?? 0,
+                      locale,
+                    )}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          {(() => {
+            const selectedDomain =
+              activeDomainId === "all"
+                ? undefined
+                : track.domains.find((domain) => domain.id === activeDomainId);
+            const audioUrl = buildAudioDownloadUrl(
+              track,
+              locale,
+              selectedDomain?.code,
+            );
+            if (!audioUrl) {
+              return null;
+            }
+            const audioLabel = selectedDomain
+              ? `${messages.audioDownloadDomainPrefix} ${selectedDomain.code} (${locale.toUpperCase()})`
+              : messages.audioDownloadAllLabel;
+            return (
+              <a
+                id="practice-audio-download-link"
+                href={audioUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--accent-info)] transition-colors hover:border-[var(--accent-info)]/60"
+              >
+                <Headphones className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{audioLabel}</span>
+              </a>
+            );
+          })()}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
@@ -260,7 +307,7 @@ export function SimulatorView({
         <div className="mt-4 space-y-4">
           <div className="space-y-1.5">
             <p className="print-text-primary text-sm font-medium leading-relaxed text-[var(--text-primary)] sm:text-base">
-              {currentQuestion.prompt[questionLocale]}
+              <InlineCodeText text={currentQuestion.prompt[questionLocale]} />
             </p>
             <p className="font-mono text-[11px] text-[var(--text-muted)]">
               {currentQuestion.type === "multiple-select"
@@ -335,7 +382,7 @@ export function SimulatorView({
                     {letter}
                   </span>
                   <span className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-primary)] sm:text-sm">
-                    {option.text[questionLocale]}
+                    <InlineCodeText text={option.text[questionLocale]} />
                   </span>
                   {isSubmitted && isCorrectOption && (
                     <CheckCircle2
@@ -465,7 +512,7 @@ export function SimulatorView({
                     {messages.explanationLabel}
                   </p>
                   <p className="mt-1 text-[var(--text-primary)]">
-                    {currentQuestion.explanation[questionLocale]}
+                    <InlineCodeText text={currentQuestion.explanation[questionLocale]} />
                   </p>
                 </div>
 
@@ -474,7 +521,7 @@ export function SimulatorView({
                     {messages.verifiedFactLabel} · {currentQuestion.officialDocTitle}
                   </p>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    {currentQuestion.verifiedFact[questionLocale]}
+                    <InlineCodeText text={currentQuestion.verifiedFact[questionLocale]} />
                   </p>
                 </div>
               </div>

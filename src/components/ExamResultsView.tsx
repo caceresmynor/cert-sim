@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { formatTimer, type ExamReport } from "../engine/examEngine.ts";
 import { useI18n } from "../i18n/I18nContext.tsx";
 import type { CertificationTrack, Locale } from "../shared/trackSchema.ts";
+import { InlineCodeText } from "./InlineCodeText.tsx";
 
 type ReviewFilter = "all" | "incorrect" | "flagged" | "correct";
 
@@ -380,7 +381,7 @@ export function ExamResultsView({
 
                   <div className="mt-3.5 space-y-3.5">
                     <p className="print-text-primary text-sm font-medium leading-relaxed text-[var(--text-primary)]">
-                      {question.prompt[questionLocale]}
+                      <InlineCodeText text={question.prompt[questionLocale]} />
                     </p>
 
                     {question.codeSnippet && (
@@ -423,7 +424,7 @@ export function ExamResultsView({
                               {letter}.
                             </span>
                             <span className="min-w-0 flex-1">
-                              {option.text[questionLocale]}
+                              <InlineCodeText text={option.text[questionLocale]} />
                             </span>
                             <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase">
                               {isSelected && (
@@ -448,7 +449,7 @@ export function ExamResultsView({
                           {messages.explanationLabel}
                         </p>
                         <p className="mt-1 text-[var(--text-primary)]">
-                          {question.explanation[questionLocale]}
+                          <InlineCodeText text={question.explanation[questionLocale]} />
                         </p>
                       </div>
 
@@ -457,7 +458,7 @@ export function ExamResultsView({
                           {messages.verifiedFactLabel} · {question.officialDocTitle}
                         </p>
                         <p className="mt-1 text-[var(--text-secondary)]">
-                          {question.verifiedFact[questionLocale]}
+                          <InlineCodeText text={question.verifiedFact[questionLocale]} />
                         </p>
                       </div>
                     </div>

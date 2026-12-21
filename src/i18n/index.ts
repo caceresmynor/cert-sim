@@ -54,3 +54,27 @@ export function getMessages(locale: Locale): Messages {
 export function pickLocalizedText(text: LocalizedText, locale: Locale): string {
   return text[locale];
 }
+
+export function formatQuestionCount(count: number, locale: Locale): string {
+  if (locale === "es") {
+    return count === 1 ? "1 pregunta" : `${count} preguntas`;
+  }
+  return count === 1 ? "1 question" : `${count} questions`;
+}
+
+export function formatAllDomainsOption(
+  allLabel: string,
+  count: number,
+  locale: Locale,
+): string {
+  return `${allLabel} · ${formatQuestionCount(count, locale)}`;
+}
+
+export function formatDomainOption(
+  code: string,
+  name: string,
+  count: number,
+  locale: Locale,
+): string {
+  return `${code}. ${name} · ${formatQuestionCount(count, locale)}`;
+}

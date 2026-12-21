@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatAllDomainsOption,
+  formatDomainOption,
+  formatQuestionCount,
   isLocale,
   pickLocalizedText,
   resolveLocaleFromNavigator,
@@ -38,5 +41,25 @@ describe("Bilingual ES / EN i18n contract", () => {
     const sample = { en: "Official source", es: "Fuente oficial" };
     expect(pickLocalizedText(sample, "en")).toBe("Official source");
     expect(pickLocalizedText(sample, "es")).toBe("Fuente oficial");
+  });
+
+  it("formats explicit domain selector labels with singular and plural question counts in ES and EN", () => {
+    expect(formatQuestionCount(1, "es")).toBe("1 pregunta");
+    expect(formatQuestionCount(5, "es")).toBe("5 preguntas");
+    expect(formatQuestionCount(1, "en")).toBe("1 question");
+    expect(formatQuestionCount(40, "en")).toBe("40 questions");
+
+    expect(formatAllDomainsOption(MESSAGES.es.domainFilterAll, 40, "es")).toBe(
+      "Todos los dominios · 40 preguntas",
+    );
+    expect(formatAllDomainsOption(MESSAGES.en.domainFilterAll, 40, "en")).toBe(
+      "All domains · 40 questions",
+    );
+    expect(
+      formatDomainOption("1", "Infrastructure as Code (IaC) con Terraform", 5, "es"),
+    ).toBe("1. Infrastructure as Code (IaC) con Terraform · 5 preguntas");
+    expect(
+      formatDomainOption("1", "Infrastructure as Code (IaC) with Terraform", 1, "en"),
+    ).toBe("1. Infrastructure as Code (IaC) with Terraform · 1 question");
   });
 });

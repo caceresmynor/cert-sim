@@ -1,0 +1,122 @@
+name: Generate Audio Drill MP3s
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: "Certification track ID"
+        required: true
+        default: "terraform-004"
+        type: string
+      lang:
+        description: "Audio language packs to generate"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - es
+          - en
+      pause_seconds:
+        description: "Active-recall silence duration in seconds"
+        required: true
+        default: "5"
+        type: string
+      include_code:
+        description: "Include questions with HCL code snippets"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      publish_release:
+        description: "Create or update GitHub Release 'audio-latest'"
+        required: true
+        default: true
+        type: boolean
+      voice_en:
+        description: "edge-tts voice for English packs"
+        required: true
+        default: "en-US-AndrewNeural"
+        type: string
+      voice_es:
+        description: "edge-tts voice for Spanish packs"
+        required: true
+        default: "es-MX-JorgeNeural"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install ffmpeg and edge-tts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python3 -m pip install --upgrade pip edge-tts
+
+      - name: Export Audio Drill manifest
+        env:
+          INPUT_TRACK: ${{ inputs.track }}
+          INPUT_LANG: ${{ inputs.lang }}
+          INPUT_PAUSE: ${{ inputs.pause_seconds }}
+          INPUT_INCLUDE_CODE: ${{ inputs.include_code }}
+        run: |
+          npm run export:audio-manifest -- \
+            --track="${INPUT_TRACK}" \
+            --lang="${INPUT_LANG}" \
+            --pause="${INPUT_PAUSE}" \
+            --include-code="${INPUT_INCLUDE_CODE}" \
+            --out=dist-audio/manifest.json
+
+      - name: Synthesize MP3 packs with edge-tts and ffmpeg
+        env:
+          INPUT_VOICE_EN: ${{ inputs.voice_en }}
+          INPUT_VOICE_ES: ${{ inputs.voice_es }}
+        run: |
+          python3 scripts/build-audio-mp3.py \
+            --manifest dist-audio/manifest.json \
+            --out-dir dist-audio \
+            --voice-en "${INPUT_VOICE_EN}" \
+            --voice-es "${INPUT_VOICE_ES}"
+
+      - name: Upload MP3 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-drill-${{ inputs.track }}-${{ inputs.lang }}
+          path: dist-audio/*.mp3
+          retention-days: 14
+
+      - name: Publish MP3 packs to GitHub Release 'audio-latest'
+        if: ${{ inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view audio-latest >/dev/null 2>&1; then
+            gh release upload audio-latest dist-audio/*.mp3 --clobber
+          else
+            gh release create audio-latest dist-audio/*.mp3 \
+              --title "Audio Drill MP3 Packs (Latest)" \
+              --notes "Automated active-recall Audio Drill MP3 packs (pure ES and EN) generated from verified official-docs questions."
+          fi

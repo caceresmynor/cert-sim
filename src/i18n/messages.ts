@@ -109,6 +109,17 @@ export interface Messages {
   readonly examReviewFlaggedBadge: string;
   readonly examActionPracticeMissed: string;
   readonly examActionNewAttempt: string;
+  // Exam Mode — Saved Session Resume
+  readonly examResumeCardTitle: string;
+  readonly examResumeSavedButton: string;
+  readonly examDiscardSavedButton: string;
+  // Audio Drill Downloads
+  readonly audioDownloadAllLabel: string;
+  readonly audioDownloadDomainPrefix: string;
+  readonly audioCoverageFullPackButton: string;
+  readonly audioCoverageColAudio: string;
+  readonly audioCoverageDomainLink: string;
+  readonly audioCoverageNote: string;
   // Coverage & Footer
   readonly coverageHeading: string;
   readonly coverageSubtitle: string;
@@ -125,7 +136,7 @@ export interface Messages {
 export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   es: {
     documentTitle: "cert-sim — Simulador de Exámenes de Certificación",
-    appVersion: "v0.3.0",
+    appVersion: "v0.4.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -232,6 +243,16 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examReviewFlaggedBadge: "Marcada",
     examActionPracticeMissed: "Practicar solo incorrectas",
     examActionNewAttempt: "Nuevo intento",
+    examResumeCardTitle: "Tienes un examen en curso guardado",
+    examResumeSavedButton: "Reanudar examen en curso",
+    examDiscardSavedButton: "Descartar e iniciar nuevo",
+    audioDownloadAllLabel: "Descargar audio MP3 (ES)",
+    audioDownloadDomainPrefix: "Audio MP3 · Dominio",
+    audioCoverageFullPackButton: "Audio completo MP3 (ES)",
+    audioCoverageColAudio: "Audio MP3",
+    audioCoverageDomainLink: "MP3 (ES)",
+    audioCoverageNote:
+      "Audio Drill de recuperación activa (pausa de 5 s para responder) en idioma puro. Excluye preguntas con bloques HCL largos para estudiar sin pantalla.",
     coverageHeading: "Cobertura del examen",
     coverageSubtitle:
       "Distribución de preguntas verificadas por dominio oficial y fuentes directas de documentación.",
@@ -247,7 +268,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   },
   en: {
     documentTitle: "cert-sim — Certification Exam Simulator",
-    appVersion: "v0.3.0",
+    appVersion: "v0.4.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -354,6 +375,16 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examReviewFlaggedBadge: "Flagged",
     examActionPracticeMissed: "Practice missed questions",
     examActionNewAttempt: "New attempt",
+    examResumeCardTitle: "You have an in-progress exam saved",
+    examResumeSavedButton: "Resume exam in progress",
+    examDiscardSavedButton: "Discard and start new",
+    audioDownloadAllLabel: "Download MP3 audio (EN)",
+    audioDownloadDomainPrefix: "Audio MP3 · Domain",
+    audioCoverageFullPackButton: "Full pack MP3 (EN)",
+    audioCoverageColAudio: "Audio MP3",
+    audioCoverageDomainLink: "MP3 (EN)",
+    audioCoverageNote:
+      "Active-recall Audio Drill (5 s pause to answer) in pure language. Excludes long HCL code-snippet questions for screen-free study.",
     coverageHeading: "Exam Coverage",
     coverageSubtitle:
       "Verified question counts by official domain with direct links to primary documentation sources.",

@@ -24,6 +24,8 @@ import type {
   Locale,
   QuestionType,
 } from "../shared/trackSchema.ts";
+import type { PersistedExamSession } from "../utils/examStorage.ts";
+import { InlineCodeText } from "./InlineCodeText.tsx";
 
 type MapFilter = "all" | "flagged" | "unanswered";
 
@@ -32,6 +34,9 @@ const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 interface ExamModeViewProps {
   readonly track: CertificationTrack;
   readonly session: ExamSession | null;
+  readonly savedSession: PersistedExamSession | null;
+  readonly onResumeSavedExam: () => void;
+  readonly onDiscardSavedExam: () => void;
   readonly shuffleEnabled: boolean;
   readonly onToggleShuffle: () => void;
   readonly onStartExam: () => void;
@@ -52,6 +57,9 @@ interface ExamModeViewProps {
 export function ExamModeView({
   track,
   session,
+  savedSession,
+  onResumeSavedExam,
+  onDiscardSavedExam,
   shuffleEnabled,
   onToggleShuffle,
   onStartExam,
@@ -99,8 +107,55 @@ export function ExamModeView({
   }, [sessionQuestions, mapFilter, flags, answers]);
 
   if (!session) {
+    const savedAnsweredCount = savedSession
+      ? Object.values(savedSession.answers).filter((ids) => ids.length > 0).length
+      : 0;
+
     return (
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+      <div className="space-y-4">
+        {savedSession && (
+          <section
+            id="saved-exam-resume-card"
+            className="rounded-xl border border-[var(--accent-info)]/50 bg-[var(--accent-info)]/10 p-4 sm:p-5"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  {messages.examResumeCardTitle}
+                </h3>
+                <p className="font-mono text-xs text-[var(--text-secondary)]">
+                  {messages.examAnsweredCounter}: {savedAnsweredCount}/
+                  {savedSession.questionOrder.length} · {messages.examTimerLabel}:{" "}
+                  <span className="font-semibold text-[var(--accent-info)]">
+                    {formatTimer(savedSession.remainingSeconds)}
+                  </span>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  id="resume-saved-exam-button"
+                  onClick={onResumeSavedExam}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[#04130d] transition-colors hover:bg-[var(--accent-hover)]"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  {messages.examResumeSavedButton}
+                </button>
+                <button
+                  type="button"
+                  id="discard-saved-exam-button"
+                  onClick={onDiscardSavedExam}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+                >
+                  {messages.examDiscardSavedButton}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
         <div className="max-w-2xl space-y-5">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 font-mono text-xs text-[var(--accent-info)]">
@@ -177,7 +232,8 @@ export function ExamModeView({
             </button>
           </div>
         </div>
-      </section>
+        </section>
+      </div>
     );
   }
 
@@ -438,7 +494,7 @@ export function ExamModeView({
           <div className="mt-4 space-y-4">
             <div className="space-y-1.5">
               <p className="text-sm font-medium leading-relaxed text-[var(--text-primary)] sm:text-base">
-                {currentQuestion.prompt[questionLocale]}
+                <InlineCodeText text={currentQuestion.prompt[questionLocale]} />
               </p>
               <p className="font-mono text-[11px] text-[var(--text-muted)]">
                 {currentQuestion.type === "multiple-select"
@@ -495,7 +551,7 @@ export function ExamModeView({
                       {letter}
                     </span>
                     <span className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-primary)] sm:text-sm">
-                      {option.text[questionLocale]}
+                      <InlineCodeText text={option.text[questionLocale]} />
                     </span>
                   </button>
                 );
