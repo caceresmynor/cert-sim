@@ -22,23 +22,23 @@ describe("Multi-track anti-hallucination schema contract", () => {
       trackId: "terraform-004",
       domainCount: 8,
       coveredDomains: 8,
-      questionCount: 16,
+      questionCount: 40,
     });
   });
 
-  it("verifies terraform-004 integrity: 8 domains, 2 free questions per domain, mixed types", () => {
+  it("verifies terraform-004 integrity: 8 domains, 5 free questions per domain, mixed types", () => {
     expect(terraform004Track.id).toBe("terraform-004");
     expect(terraform004Track.examCode).toBe("TA-004");
     expect(terraform004Track.versionTag).toBe("Terraform 1.12");
     expect(terraform004Track.officialExamLanguage).toBe("en");
     expect(terraform004Track.domains).toHaveLength(8);
-    expect(terraform004Track.questions).toHaveLength(16);
+    expect(terraform004Track.questions).toHaveLength(40);
 
     for (const domain of terraform004Track.domains) {
       const domainQuestions = terraform004Track.questions.filter(
         (q) => q.domainId === domain.id,
       );
-      expect(domainQuestions).toHaveLength(2);
+      expect(domainQuestions).toHaveLength(5);
     }
 
     for (const question of terraform004Track.questions) {

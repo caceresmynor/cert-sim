@@ -115,7 +115,7 @@ describe("Deterministic exam grading engine", () => {
     });
 
     expect(summary).toEqual({
-      totalQuestions: 16,
+      totalQuestions: 40,
       answeredCount: 2,
       correctCount: 1,
       incorrectCount: 1,

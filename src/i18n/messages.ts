@@ -125,7 +125,7 @@ export interface Messages {
 export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   es: {
     documentTitle: "cert-sim — Simulador de Exámenes de Certificación",
-    appVersion: "v0.2.0",
+    appVersion: "v0.3.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -247,7 +247,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   },
   en: {
     documentTitle: "cert-sim — Certification Exam Simulator",
-    appVersion: "v0.2.0",
+    appVersion: "v0.3.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",

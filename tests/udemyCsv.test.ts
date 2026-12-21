@@ -78,12 +78,13 @@ describe("Udemy Practice Tests CSV exporter & CWE-1236 defense", () => {
     );
   });
 
-  it("exports terraform-004 in EN and ES matching Udemy's 17-column template", () => {
+  it("exports all 40 terraform-004 questions in EN and ES matching Udemy's 17-column template", () => {
     for (const locale of ["en", "es"] as const) {
       const csv = exportTrackToUdemyCsv(terraform004Track, locale);
       const rows = parseCsvRows(csv);
 
-      expect(rows).toHaveLength(1 + terraform004Track.questions.length);
+      expect(terraform004Track.questions).toHaveLength(40);
+      expect(rows).toHaveLength(41);
       expect(rows[0]).toEqual([...UDEMY_CSV_HEADERS]);
 
       for (let index = 0; index < terraform004Track.questions.length; index += 1) {
