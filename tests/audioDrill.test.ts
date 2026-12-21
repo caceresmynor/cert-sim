@@ -74,12 +74,12 @@ describe("Audio Drill links and manifest generator", () => {
     expect(normalizedEs).toContain("sas");
     expect(normalizedEs).toContain("pas");
     expect(normalizedEs).toContain("ías");
-    expect(normalizedEs).toContain("I, A, C");
-    expect(normalizedEs).toContain("H, C, L");
-    expect(normalizedEs).toContain("C, L, I");
-    expect(normalizedEs).toContain("H, C, P");
-    expect(normalizedEs).toContain("V, C, S");
-    expect(normalizedEs).toContain("C I, C D");
+    expect(normalizedEs).toContain("i a cé");
+    expect(normalizedEs).toContain("hache ce ele");
+    expect(normalizedEs).toContain("ce ele í");
+    expect(normalizedEs).toContain("hache ce pe");
+    expect(normalizedEs).toContain("uve ce ese");
+    expect(normalizedEs).toContain("ce i, ce de");
     expect(normalizedEs).toContain("J, S, O, N");
     expect(normalizedEs).toContain("yamel");
     expect(normalizedEs).toContain("bákend");
@@ -94,8 +94,22 @@ describe("Audio Drill links and manifest generator", () => {
     expect(normalizedEs).not.toContain("_");
     expect(normalizedEs).not.toContain("`");
 
+    // Clean spacing around acronyms, anti-vowel-fusion, and core workflow terms
+    expect(normalizeTextForTts("Para IaC en Terraform", "es")).toBe(
+      "Para i a cé en Terraform",
+    );
+    expect(normalizeTextForTts("la CLI y HCP", "es")).toBe(
+      "la ce ele í, y hache ce pe",
+    );
+    expect(normalizeTextForTts("argumentos write-only", "es")).toBe(
+      "argumentos gráit ónli",
+    );
+    expect(normalizeTextForTts("Write, Plan y Apply", "es")).toBe(
+      "gráit, Plan y aplái",
+    );
+
     const enSample =
-      "Use `depends_on`, `for_each`, --auto-approve, and -lock=false with providers, plugins, SaaS, HCL, CLI, and IaC.";
+      "Use `depends_on`, `for_each`, --auto-approve, and -lock=false with providers, plugins, SaaS, HCL, CLI, IaC, write-only, write, and apply.";
     const normalizedEn = normalizeTextForTts(enSample, "en");
     expect(normalizedEn).toContain("depends on");
     expect(normalizedEn).toContain("for each");
@@ -107,8 +121,12 @@ describe("Audio Drill links and manifest generator", () => {
     expect(normalizedEn).toContain("HCL");
     expect(normalizedEn).toContain("CLI");
     expect(normalizedEn).toContain("IaC");
+    expect(normalizedEn).toContain("write-only");
+    expect(normalizedEn).toContain("write, and apply");
     expect(normalizedEn).not.toContain("prováiders");
     expect(normalizedEn).not.toContain("estéit");
+    expect(normalizedEn).not.toContain("gráit");
+    expect(normalizedEn).not.toContain("aplái");
   });
 
   it("formats single and multiple correct answers clearly in ES and EN", () => {
@@ -200,5 +218,61 @@ describe("Audio Drill links and manifest generator", () => {
       (p) => p.filename === "terraform-004-en-exam-01.mp3",
     );
     expect(fullEn?.questionCount).toBe(60);
+  });
+
+  it("prepends true-false spoken cues in ES/EN and adds opening ¿ in Spanish questions when missing", () => {
+    const tfQuestion = terraform004Track.questions.find(
+      (q) => q.examSet === 1 && q.type === "true-false",
+    );
+    const scQuestion = terraform004Track.questions.find(
+      (q) => q.examSet === 1 && q.type === "single-choice" && !q.codeSnippet,
+    );
+    expect(tfQuestion).toBeDefined();
+    expect(scQuestion).toBeDefined();
+    if (!tfQuestion || !scQuestion) return;
+
+    const clonedTrack = {
+      ...terraform004Track,
+      questions: [
+        { ...tfQuestion },
+        {
+          ...scQuestion,
+          prompt: {
+            ...scQuestion.prompt,
+            es: "Que comando valida la sintaxis de Terraform?",
+          },
+        },
+      ],
+    };
+
+    const manifest = buildAudioManifest(clonedTrack, {
+      lang: "both",
+      exam: 1,
+      pauseSeconds: 5,
+      includeCode: true,
+    });
+
+    const esExam = manifest.packs.find(
+      (p) => p.filename === "terraform-004-es-exam-01.mp3",
+    );
+    const enExam = manifest.packs.find(
+      (p) => p.filename === "terraform-004-en-exam-01.mp3",
+    );
+
+    const esPrompts = (esExam?.segments ?? [])
+      .filter((seg): seg is { readonly type: "speech"; readonly text: string } => seg.type === "speech")
+      .map((seg) => seg.text);
+    const enPrompts = (enExam?.segments ?? [])
+      .filter((seg): seg is { readonly type: "speech"; readonly text: string } => seg.type === "speech")
+      .map((seg) => seg.text);
+
+    // true-false cue present only on true-false question
+    expect(esPrompts.filter((t) => t.includes("Verdadero o falso: "))).toHaveLength(1);
+    expect(enPrompts.filter((t) => t.includes("True or false: "))).toHaveLength(1);
+
+    // opening ¿ prepended to Spanish question ending with ? when missing
+    expect(
+      esPrompts.some((t) => t.includes("¿Que comando valida la sintaxis de Terraform?")),
+    ).toBe(true);
   });
 });

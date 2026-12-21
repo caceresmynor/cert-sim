@@ -90,7 +90,15 @@ function buildQuestionSegments(
   locale: Locale,
   pauseSeconds: number,
 ): readonly AudioSegment[] {
-  const promptText = normalizeTextForTts(question.prompt[locale], locale);
+  let promptText = normalizeTextForTts(question.prompt[locale], locale);
+  if (locale === "es" && promptText.endsWith("?") && !promptText.includes("¿")) {
+    promptText = `¿${promptText}`;
+  }
+  if (question.type === "true-false") {
+    const tfPrefix = locale === "es" ? "Verdadero o falso: " : "True or false: ";
+    promptText = `${tfPrefix}${promptText}`;
+  }
+
   const optionLines = question.options.map((opt, idx) => {
     const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
     const label = locale === "es" ? `Opción ${letter}` : `Option ${letter}`;

@@ -11,8 +11,9 @@ export interface PronunciationRule {
  * TTS audio manifests. Does not mutate any visible UI text in src/tracks/.
  */
 export const SPANISH_PHONETIC_GLOSSARY: readonly PronunciationRule[] = [
-  // Multi-word / punctuation-bearing acronyms first
-  { pattern: /\bCI\/CD\b/gi, replacement: "C I, C D", description: "CI/CD acronym" },
+  // Multi-word / hyphenated / punctuation-bearing terms first
+  { pattern: /\bCI\/CD\b/gi, replacement: "ce i, ce de", description: "CI/CD acronym" },
+  { pattern: /\bwrite-only\b/gi, replacement: "gráit ónli", description: "write-only (before standalone write)" },
 
   // Plural forms before singular forms
   { pattern: /\bproviders\b/gi, replacement: "prováiders", description: "providers (plural)" },
@@ -29,16 +30,18 @@ export const SPANISH_PHONETIC_GLOSSARY: readonly PronunciationRule[] = [
   { pattern: /\bPaaS\b/gi, replacement: "pas", description: "PaaS" },
   { pattern: /\bIaaS\b/gi, replacement: "ías", description: "IaaS" },
 
-  // Technical acronyms (spelled cleanly with slight pauses)
-  { pattern: /\bIaC\b/gi, replacement: "I, A, C", description: "IaC" },
-  { pattern: /\bHCL\b/gi, replacement: "H, C, L", description: "HCL" },
-  { pattern: /\bCLI\b/gi, replacement: "C, L, I", description: "CLI" },
-  { pattern: /\bHCP\b/gi, replacement: "H, C, P", description: "HCP" },
-  { pattern: /\bVCS\b/gi, replacement: "V, C, S", description: "VCS" },
+  // Technical acronyms (fluid Spanish phonetic spelling without long comma pauses)
+  { pattern: /\bIaC\b/gi, replacement: "i a cé", description: "IaC" },
+  { pattern: /\bHCL\b/gi, replacement: "hache ce ele", description: "HCL" },
+  { pattern: /\bCLI\b/gi, replacement: "ce ele í", description: "CLI" },
+  { pattern: /\bHCP\b/gi, replacement: "hache ce pe", description: "HCP" },
+  { pattern: /\bVCS\b/gi, replacement: "uve ce ese", description: "VCS" },
   { pattern: /\bJSON\b/gi, replacement: "J, S, O, N", description: "JSON" },
   { pattern: /\bYAML\b/gi, replacement: "yamel", description: "YAML" },
 
-  // Standalone Terraform ecosystem terms
+  // Core Terraform workflow & standalone ecosystem terms
+  { pattern: /\bwrite\b/gi, replacement: "gráit", description: "write (standalone workflow term)" },
+  { pattern: /\bapply\b/gi, replacement: "aplái", description: "apply (standalone workflow term)" },
   { pattern: /\bstate\b/gi, replacement: "estéit", description: "state (standalone word only)" },
   { pattern: /\bregistry\b/gi, replacement: "réyistri", description: "registry" },
 ];
@@ -48,6 +51,14 @@ const SPANISH_FILE_EXTENSION_RULES: readonly PronunciationRule[] = [
   { pattern: /\.tfstate\b/gi, replacement: " punto T F state", description: ".tfstate extension" },
   { pattern: /\.tf\b/gi, replacement: " punto T F", description: ".tf extension" },
   { pattern: /\.hcl\b/gi, replacement: " punto H C L", description: ".hcl extension" },
+];
+
+const SPANISH_POST_RULES: readonly PronunciationRule[] = [
+  {
+    pattern: /\bce ele í\s+y\b/gi,
+    replacement: "ce ele í, y",
+    description: "Prevent vowel fusion between 'ce ele í' and conjunction 'y'",
+  },
 ];
 
 function replaceSnakeCaseUnderscores(text: string): string {
@@ -105,6 +116,7 @@ export function normalizeTextForTts(text: string, locale: Locale): string {
   if (locale === "es") {
     result = applyRules(result, SPANISH_FILE_EXTENSION_RULES);
     result = applyRules(result, SPANISH_PHONETIC_GLOSSARY);
+    result = applyRules(result, SPANISH_POST_RULES);
   }
 
   return result.replace(/\s+/g, " ").trim();
