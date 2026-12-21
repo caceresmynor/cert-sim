@@ -1,0 +1,219 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeExamProgress,
+  computeExamReport,
+  createExamSession,
+  formatTimer,
+  gradeQuestion,
+} from "../src/engine/examEngine.ts";
+import type { ExamQuestion } from "../src/shared/trackSchema.ts";
+import { terraform004Track } from "../src/tracks/terraform-004/index.ts";
+
+function createSeededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+describe("Timed Exam Engine (examEngine.ts)", () => {
+  it("creates deterministic shuffled sessions preserving 100% of questions without duplicates", () => {
+    const unshuffled = createExamSession(terraform004Track, { shuffle: false });
+    expect(unshuffled.trackId).toBe("terraform-004");
+    expect(unshuffled.durationSeconds).toBe(terraform004Track.examDurationMinutes * 60);
+    expect(unshuffled.passingScorePercent).toBe(70);
+    expect(unshuffled.shuffled).toBe(false);
+    expect(unshuffled.questions.map((q) => q.id)).toEqual(
+      terraform004Track.questions.map((q) => q.id),
+    );
+
+    const shuffledA = createExamSession(terraform004Track, {
+      shuffle: true,
+      random: createSeededRandom(42),
+    });
+    const shuffledB = createExamSession(terraform004Track, {
+      shuffle: true,
+      random: createSeededRandom(42),
+    });
+
+    const idsA = shuffledA.questions.map((q) => q.id);
+    const idsB = shuffledB.questions.map((q) => q.id);
+
+    expect(idsA).toEqual(idsB);
+    expect(idsA).not.toEqual(terraform004Track.questions.map((q) => q.id));
+    expect(new Set(idsA).size).toBe(terraform004Track.questions.length);
+    expect([...idsA].sort()).toEqual(
+      terraform004Track.questions.map((q) => q.id).sort(),
+    );
+  });
+
+  it("enforces exact grading across single-choice, multiple-select (no partial credit), and true-false", () => {
+    const single = terraform004Track.questions.find((q) => q.type === "single-choice");
+    const multi = terraform004Track.questions.find((q) => q.type === "multiple-select");
+    const tf = terraform004Track.questions.find((q) => q.type === "true-false");
+
+    expect(single).toBeDefined();
+    expect(multi).toBeDefined();
+    expect(tf).toBeDefined();
+    if (!single || !multi || !tf) {
+      return;
+    }
+
+    expect(gradeQuestion(single, single.correctOptionIds).isCorrect).toBe(true);
+    expect(gradeQuestion(single, []).isCorrect).toBe(false);
+
+    // Multiple-select requires exact set match (no partial credit)
+    const partialMulti = multi.correctOptionIds.slice(0, 1);
+    expect(gradeQuestion(multi, partialMulti).isCorrect).toBe(false);
+    expect(
+      gradeQuestion(multi, [...multi.correctOptionIds].reverse()).isCorrect,
+    ).toBe(true);
+
+    expect(gradeQuestion(tf, tf.correctOptionIds).isCorrect).toBe(true);
+    const wrongTf = tf.options.find((opt) => !tf.correctOptionIds.includes(opt.id));
+    expect(wrongTf).toBeDefined();
+    if (wrongTf) {
+      expect(gradeQuestion(tf, [wrongTf.id]).isCorrect).toBe(false);
+    }
+  });
+
+  it("enforces passing threshold strictly: 69% fails, 70% passes", () => {
+    const template = terraform004Track.questions[0];
+    expect(template).toBeDefined();
+    if (!template) {
+      return;
+    }
+
+    const hundredQuestions: ExamQuestion[] = Array.from({ length: 100 }, (_, i) => ({
+      ...template,
+      id: `TF004-D1-${String(i + 1).padStart(3, "0")}`,
+    }));
+
+    const buildAnswers = (correctCount: number): Record<string, readonly string[]> => {
+      const result: Record<string, readonly string[]> = {};
+      const wrongOption = template.options.find(
+        (opt) => !template.correctOptionIds.includes(opt.id),
+      );
+      const wrongId = wrongOption?.id ?? "";
+      for (let i = 0; i < hundredQuestions.length; i += 1) {
+        const question = hundredQuestions[i];
+        if (!question) {
+          continue;
+        }
+        result[question.id] =
+          i < correctCount ? template.correctOptionIds : [wrongId];
+      }
+      return result;
+    };
+
+    const failReport = computeExamReport(
+      terraform004Track,
+      hundredQuestions,
+      buildAnswers(69),
+      {},
+      1200,
+    );
+    expect(failReport.scorePercent).toBe(69);
+    expect(failReport.passed).toBe(false);
+    expect(failReport.incorrectQuestionIds).toHaveLength(31);
+
+    const passReport = computeExamReport(
+      terraform004Track,
+      hundredQuestions,
+      buildAnswers(70),
+      {},
+      1200,
+    );
+    expect(passReport.scorePercent).toBe(70);
+    expect(passReport.passed).toBe(true);
+    expect(passReport.incorrectQuestionIds).toHaveLength(30);
+    expect(passReport.avgSecondsPerQuestion).toBe(12);
+  });
+
+  it("computes exact 8-domain breakdown with needsReview flags", () => {
+    const answers: Record<string, readonly string[]> = {};
+    const flags: Record<string, boolean> = {};
+
+    // Answer all questions correctly EXCEPT all questions in domains 1 and 4
+    const failDomains = new Set(["iac-concepts", "terraform-configuration"]);
+    for (const question of terraform004Track.questions) {
+      if (failDomains.has(question.domainId)) {
+        const wrong = question.options.find(
+          (opt) => !question.correctOptionIds.includes(opt.id),
+        );
+        answers[question.id] = wrong ? [wrong.id] : [];
+        flags[question.id] = true;
+      } else {
+        answers[question.id] = [...question.correctOptionIds];
+      }
+    }
+
+    const report = computeExamReport(
+      terraform004Track,
+      terraform004Track.questions,
+      answers,
+      flags,
+      640,
+    );
+
+    expect(report.domainBreakdown).toHaveLength(8);
+    expect(report.correctCount).toBe(12);
+    expect(report.totalQuestions).toBe(16);
+    expect(report.scorePercent).toBe(75);
+    expect(report.passed).toBe(true);
+    expect(report.elapsedSeconds).toBe(640);
+    expect(report.avgSecondsPerQuestion).toBe(40);
+    expect(report.flaggedCount).toBe(4);
+    expect(report.incorrectQuestionIds).toHaveLength(4);
+
+    for (const domainDiag of report.domainBreakdown) {
+      expect(domainDiag.total).toBe(2);
+      if (failDomains.has(domainDiag.domainId)) {
+        expect(domainDiag.correct).toBe(0);
+        expect(domainDiag.percent).toBe(0);
+        expect(domainDiag.needsReview).toBe(true);
+      } else {
+        expect(domainDiag.correct).toBe(2);
+        expect(domainDiag.percent).toBe(100);
+        expect(domainDiag.needsReview).toBe(false);
+      }
+    }
+  });
+
+  it("tracks answered, flagged, and unanswered counters and formats timer strings", () => {
+    const q1 = terraform004Track.questions[0];
+    const q2 = terraform004Track.questions[1];
+    const q3 = terraform004Track.questions[2];
+    expect(q1 && q2 && q3).toBeTruthy();
+    if (!q1 || !q2 || !q3) {
+      return;
+    }
+
+    const progress = computeExamProgress(
+      terraform004Track.questions,
+      {
+        [q1.id]: [q1.options[0]?.id ?? ""],
+        [q2.id]: [],
+        [q3.id]: [q3.options[0]?.id ?? ""],
+      },
+      {
+        [q1.id]: true,
+        [q2.id]: true,
+        [q3.id]: false,
+      },
+    );
+
+    expect(progress).toEqual({
+      totalQuestions: 16,
+      answeredCount: 2,
+      flaggedCount: 2,
+      unansweredCount: 14,
+    });
+
+    expect(formatTimer(3600)).toBe("60:00");
+    expect(formatTimer(599)).toBe("09:59");
+    expect(formatTimer(0)).toBe("00:00");
+    expect(formatTimer(-15)).toBe("00:00");
+  });
+});

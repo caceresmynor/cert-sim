@@ -14,6 +14,12 @@ export interface Messages {
   readonly bannerPassingScore: string;
   readonly tabSimulator: string;
   readonly tabCoverage: string;
+  readonly modePractice: string;
+  readonly modeExam: string;
+  readonly modeSelectorLabel: string;
+  readonly practiceSubsetNoticePrefix: string;
+  readonly practiceSubsetNoticeSuffix: string;
+  readonly practiceReturnFullBank: string;
   readonly domainFilterLabel: string;
   readonly domainFilterAll: string;
   readonly liveScoreLabel: string;
@@ -44,6 +50,66 @@ export interface Messages {
   readonly explanationLabel: string;
   readonly officialSourceLink: string;
   readonly questionNavLabel: string;
+  // Exam Mode — Start Screen
+  readonly examStartHeading: string;
+  readonly examStartSubtitle: string;
+  readonly examRuleQuestionsLabel: string;
+  readonly examRuleDurationLabel: string;
+  readonly examRulePassingLabel: string;
+  readonly examRuleFeedbackLabel: string;
+  readonly examRuleFeedbackValue: string;
+  readonly examShuffleToggleLabel: string;
+  readonly examStartButton: string;
+  // Exam Mode — Live Session
+  readonly examTimerLabel: string;
+  readonly examAnsweredCounter: string;
+  readonly examPauseButton: string;
+  readonly examResumeButton: string;
+  readonly examFinishButton: string;
+  readonly examFlagButton: string;
+  readonly examFlaggedButton: string;
+  readonly examPausedTitle: string;
+  readonly examPausedBody: string;
+  readonly examFilterAll: string;
+  readonly examFilterFlagged: string;
+  readonly examFilterUnanswered: string;
+  readonly examFilterEmpty: string;
+  readonly examLegendCurrent: string;
+  readonly examLegendAnswered: string;
+  readonly examLegendFlagged: string;
+  readonly examLegendPending: string;
+  readonly examConfirmTitle: string;
+  readonly examConfirmBody: string;
+  readonly examConfirmAnswered: string;
+  readonly examConfirmUnanswered: string;
+  readonly examConfirmFlagged: string;
+  readonly examConfirmCancel: string;
+  readonly examConfirmSubmit: string;
+  // Exam Mode — Results & Diagnostics
+  readonly examVerdictPass: string;
+  readonly examVerdictFail: string;
+  readonly examScoreLabel: string;
+  readonly examPassingMinLabel: string;
+  readonly examCorrectRatioLabel: string;
+  readonly examTimeUsedLabel: string;
+  readonly examAvgPerQuestionLabel: string;
+  readonly examSecondsUnit: string;
+  readonly examDomainBreakdownHeading: string;
+  readonly examDomainFocusBadge: string;
+  readonly examDomainPassBadge: string;
+  readonly examReviewHeading: string;
+  readonly examReviewFilterAll: string;
+  readonly examReviewFilterIncorrect: string;
+  readonly examReviewFilterFlagged: string;
+  readonly examReviewFilterCorrect: string;
+  readonly examReviewEmpty: string;
+  readonly examReviewYourAnswer: string;
+  readonly examReviewCorrectAnswer: string;
+  readonly examReviewNoAnswer: string;
+  readonly examReviewFlaggedBadge: string;
+  readonly examActionPracticeMissed: string;
+  readonly examActionNewAttempt: string;
+  // Coverage & Footer
   readonly coverageHeading: string;
   readonly coverageSubtitle: string;
   readonly coverageColDomain: string;
@@ -51,8 +117,6 @@ export interface Messages {
   readonly coverageColQuestions: string;
   readonly coverageColSources: string;
   readonly coverageTotalLabel: string;
-  readonly phase2BannerTitle: string;
-  readonly phase2BannerBody: string;
   readonly footerDisclaimer: string;
   readonly footerRepoLabel: string;
   readonly footerSisterToolsLabel: string;
@@ -61,7 +125,7 @@ export interface Messages {
 export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   es: {
     documentTitle: "cert-sim — Simulador de Exámenes de Certificación",
-    appVersion: "v0.1.0",
+    appVersion: "v0.2.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -73,6 +137,12 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     bannerPassingScore: "aprobación",
     tabSimulator: "Simulador",
     tabCoverage: "Cobertura",
+    modePractice: "Práctica",
+    modeExam: "Examen",
+    modeSelectorLabel: "Modo de simulación",
+    practiceSubsetNoticePrefix: "Practicando",
+    practiceSubsetNoticeSuffix: "preguntas falladas en tu último examen",
+    practiceReturnFullBank: "Volver al banco completo",
     domainFilterLabel: "Dominio",
     domainFilterAll: "Todos los dominios",
     liveScoreLabel: "Marcador en vivo",
@@ -103,6 +173,65 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     explanationLabel: "Explicación",
     officialSourceLink: "Fuente oficial",
     questionNavLabel: "Navegación de preguntas",
+    examStartHeading: "Modo Examen Cronometrado",
+    examStartSubtitle:
+      "Simula condiciones reales de examen: sin retroalimentación inmediata hasta finalizar y diagnóstico completo por dominio.",
+    examRuleQuestionsLabel: "Preguntas",
+    examRuleDurationLabel: "Duración",
+    examRulePassingLabel: "Mínimo para aprobar",
+    examRuleFeedbackLabel: "Retroalimentación",
+    examRuleFeedbackValue: "Al finalizar",
+    examShuffleToggleLabel: "Mezclar orden de preguntas",
+    examStartButton: "Iniciar examen",
+    examTimerLabel: "Tiempo restante",
+    examAnsweredCounter: "Respondidas",
+    examPauseButton: "Pausar",
+    examResumeButton: "Reanudar",
+    examFinishButton: "Finalizar examen",
+    examFlagButton: "Marcar para revisión",
+    examFlaggedButton: "Marcada para revisión",
+    examPausedTitle: "Examen en pausa",
+    examPausedBody:
+      "El temporizador está detenido y la pregunta se mantiene oculta para preservar condiciones reales de examen.",
+    examFilterAll: "Todas",
+    examFilterFlagged: "Marcadas",
+    examFilterUnanswered: "Sin responder",
+    examFilterEmpty: "No hay preguntas en este filtro.",
+    examLegendCurrent: "Actual",
+    examLegendAnswered: "Respondida",
+    examLegendFlagged: "Marcada",
+    examLegendPending: "Pendiente",
+    examConfirmTitle: "¿Finalizar y calificar el examen?",
+    examConfirmBody:
+      "Todavía tienes preguntas pendientes o marcadas para revisión. Revisa el resumen antes de entregar:",
+    examConfirmAnswered: "Respondidas",
+    examConfirmUnanswered: "Sin responder",
+    examConfirmFlagged: "Marcadas",
+    examConfirmCancel: "Seguir revisando",
+    examConfirmSubmit: "Entregar examen",
+    examVerdictPass: "APROBADO",
+    examVerdictFail: "NO APROBADO",
+    examScoreLabel: "Puntaje obtenido",
+    examPassingMinLabel: "Mínimo requerido",
+    examCorrectRatioLabel: "Aciertos",
+    examTimeUsedLabel: "Tiempo usado",
+    examAvgPerQuestionLabel: "Promedio / pregunta",
+    examSecondsUnit: "s",
+    examDomainBreakdownHeading: "Diagnóstico por dominio oficial",
+    examDomainFocusBadge: "Reforzar",
+    examDomainPassBadge: "Aprobado",
+    examReviewHeading: "Revisión detallada de preguntas",
+    examReviewFilterAll: "Todas",
+    examReviewFilterIncorrect: "Incorrectas",
+    examReviewFilterFlagged: "Marcadas",
+    examReviewFilterCorrect: "Correctas",
+    examReviewEmpty: "No hay preguntas que coincidan con este filtro.",
+    examReviewYourAnswer: "Tu respuesta",
+    examReviewCorrectAnswer: "Respuesta correcta",
+    examReviewNoAnswer: "Sin responder",
+    examReviewFlaggedBadge: "Marcada",
+    examActionPracticeMissed: "Practicar solo incorrectas",
+    examActionNewAttempt: "Nuevo intento",
     coverageHeading: "Cobertura del examen",
     coverageSubtitle:
       "Distribución de preguntas verificadas por dominio oficial y fuentes directas de documentación.",
@@ -111,9 +240,6 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     coverageColQuestions: "Preguntas",
     coverageColSources: "Documentación oficial",
     coverageTotalLabel: "Total verificado",
-    phase2BannerTitle: "Próximamente · Fase 2",
-    phase2BannerBody:
-      "Modo Examen Cronometrado (60 min), marcado de preguntas para revisión, diagnóstico por dominio y ampliación del banco verificado.",
     footerDisclaimer:
       "Simulador independiente de práctica. No afiliado, respaldado ni patrocinado por HashiCorp ni por los proveedores listados.",
     footerRepoLabel: "Repositorio",
@@ -121,7 +247,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   },
   en: {
     documentTitle: "cert-sim — Certification Exam Simulator",
-    appVersion: "v0.1.0",
+    appVersion: "v0.2.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -133,6 +259,12 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     bannerPassingScore: "passing",
     tabSimulator: "Simulator",
     tabCoverage: "Exam Coverage",
+    modePractice: "Practice",
+    modeExam: "Exam",
+    modeSelectorLabel: "Simulation mode",
+    practiceSubsetNoticePrefix: "Practicing",
+    practiceSubsetNoticeSuffix: "missed questions from your last exam",
+    practiceReturnFullBank: "Return to full bank",
     domainFilterLabel: "Domain",
     domainFilterAll: "All domains",
     liveScoreLabel: "Live score",
@@ -163,6 +295,65 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     explanationLabel: "Explanation",
     officialSourceLink: "Official source",
     questionNavLabel: "Question navigation",
+    examStartHeading: "Timed Exam Mode",
+    examStartSubtitle:
+      "Simulate real exam conditions: no immediate feedback until submission and full per-domain diagnostics.",
+    examRuleQuestionsLabel: "Questions",
+    examRuleDurationLabel: "Duration",
+    examRulePassingLabel: "Passing score",
+    examRuleFeedbackLabel: "Feedback",
+    examRuleFeedbackValue: "After submit",
+    examShuffleToggleLabel: "Shuffle question order",
+    examStartButton: "Start exam",
+    examTimerLabel: "Time remaining",
+    examAnsweredCounter: "Answered",
+    examPauseButton: "Pause",
+    examResumeButton: "Resume",
+    examFinishButton: "Finish exam",
+    examFlagButton: "Flag for review",
+    examFlaggedButton: "Flagged for review",
+    examPausedTitle: "Exam paused",
+    examPausedBody:
+      "The countdown is paused and the question is hidden to preserve realistic exam conditions.",
+    examFilterAll: "All",
+    examFilterFlagged: "Flagged",
+    examFilterUnanswered: "Unanswered",
+    examFilterEmpty: "No questions match this filter.",
+    examLegendCurrent: "Current",
+    examLegendAnswered: "Answered",
+    examLegendFlagged: "Flagged",
+    examLegendPending: "Pending",
+    examConfirmTitle: "Finish and grade this exam?",
+    examConfirmBody:
+      "You still have unanswered or flagged questions. Review the summary before submitting:",
+    examConfirmAnswered: "Answered",
+    examConfirmUnanswered: "Unanswered",
+    examConfirmFlagged: "Flagged",
+    examConfirmCancel: "Keep reviewing",
+    examConfirmSubmit: "Submit exam",
+    examVerdictPass: "PASS",
+    examVerdictFail: "FAIL",
+    examScoreLabel: "Score",
+    examPassingMinLabel: "Minimum required",
+    examCorrectRatioLabel: "Correct",
+    examTimeUsedLabel: "Time used",
+    examAvgPerQuestionLabel: "Avg / question",
+    examSecondsUnit: "s",
+    examDomainBreakdownHeading: "Official domain breakdown",
+    examDomainFocusBadge: "Focus area",
+    examDomainPassBadge: "Passed",
+    examReviewHeading: "Detailed question review",
+    examReviewFilterAll: "All",
+    examReviewFilterIncorrect: "Incorrect",
+    examReviewFilterFlagged: "Flagged",
+    examReviewFilterCorrect: "Correct",
+    examReviewEmpty: "No questions match this filter.",
+    examReviewYourAnswer: "Your answer",
+    examReviewCorrectAnswer: "Correct answer",
+    examReviewNoAnswer: "Unanswered",
+    examReviewFlaggedBadge: "Flagged",
+    examActionPracticeMissed: "Practice missed questions",
+    examActionNewAttempt: "New attempt",
     coverageHeading: "Exam Coverage",
     coverageSubtitle:
       "Verified question counts by official domain with direct links to primary documentation sources.",
@@ -171,9 +362,6 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     coverageColQuestions: "Questions",
     coverageColSources: "Official documentation",
     coverageTotalLabel: "Verified total",
-    phase2BannerTitle: "Coming in Phase 2",
-    phase2BannerBody:
-      "Timed Exam Mode (60 min), mark-for-review workflow, per-domain diagnostics, and an expanded verified question bank.",
     footerDisclaimer:
       "Independent practice simulator. Not affiliated with, endorsed by, or sponsored by HashiCorp or any listed vendors.",
     footerRepoLabel: "Repository",

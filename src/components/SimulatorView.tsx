@@ -26,6 +26,8 @@ interface SimulatorViewProps {
   readonly draftSelections: Readonly<Record<string, readonly string[]>>;
   readonly submittedAnswers: Readonly<Record<string, readonly string[]>>;
   readonly officialLangOverrides: Readonly<Record<string, boolean>>;
+  readonly subsetQuestionIds?: readonly string[];
+  readonly onClearSubset?: () => void;
   readonly onToggleOption: (question: ExamQuestion, optionId: string) => void;
   readonly onSubmitAnswer: (question: ExamQuestion) => void;
   readonly onClearAnswer: (questionId: string) => void;
@@ -44,6 +46,8 @@ export function SimulatorView({
   draftSelections,
   submittedAnswers,
   officialLangOverrides,
+  subsetQuestionIds,
+  onClearSubset,
   onToggleOption,
   onSubmitAnswer,
   onClearAnswer,
@@ -52,12 +56,20 @@ export function SimulatorView({
 }: SimulatorViewProps) {
   const { locale, messages } = useI18n();
 
-  const filteredQuestions = useMemo(() => {
-    if (activeDomainId === "all") {
+  const poolQuestions = useMemo(() => {
+    if (!subsetQuestionIds || subsetQuestionIds.length === 0) {
       return track.questions;
     }
-    return track.questions.filter((q) => q.domainId === activeDomainId);
-  }, [track.questions, activeDomainId]);
+    const subsetSet = new Set(subsetQuestionIds);
+    return track.questions.filter((q) => subsetSet.has(q.id));
+  }, [track.questions, subsetQuestionIds]);
+
+  const filteredQuestions = useMemo(() => {
+    if (activeDomainId === "all") {
+      return poolQuestions;
+    }
+    return poolQuestions.filter((q) => q.domainId === activeDomainId);
+  }, [poolQuestions, activeDomainId]);
 
   const currentIndex = useMemo(() => {
     const idx = filteredQuestions.findIndex((q) => q.id === currentQuestionId);
@@ -68,16 +80,18 @@ export function SimulatorView({
 
   const domainQuestionCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const question of track.questions) {
+    for (const question of poolQuestions) {
       counts.set(question.domainId, (counts.get(question.domainId) ?? 0) + 1);
     }
     return counts;
-  }, [track.questions]);
+  }, [poolQuestions]);
 
   const sessionSummary = useMemo(
-    () => summarizeSession(track.questions, submittedAnswers),
-    [track.questions, submittedAnswers],
+    () => summarizeSession(poolQuestions, submittedAnswers),
+    [poolQuestions, submittedAnswers],
   );
+
+  const isSubsetActive = Boolean(subsetQuestionIds && subsetQuestionIds.length > 0);
 
   if (!currentQuestion) {
     return null;
@@ -128,6 +142,23 @@ export function SimulatorView({
 
   return (
     <div className="space-y-4">
+      {isSubsetActive && onClearSubset && (
+        <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-warn)]/40 bg-[var(--accent-warn)]/10 px-4 py-2.5 text-xs">
+          <span className="font-medium text-[var(--accent-warn)]">
+            {messages.practiceSubsetNoticePrefix} {poolQuestions.length}{" "}
+            {messages.practiceSubsetNoticeSuffix}
+          </span>
+          <button
+            type="button"
+            id="clear-practice-subset-button"
+            onClick={onClearSubset}
+            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+          >
+            {messages.practiceReturnFullBank}
+          </button>
+        </div>
+      )}
+
       {/* Control strip: domain filter + live score */}
       <div className="no-print flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2.5">
@@ -144,14 +175,16 @@ export function SimulatorView({
             className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:w-72"
           >
             <option value="all">
-              {messages.domainFilterAll} ({track.questions.length})
+              {messages.domainFilterAll} ({poolQuestions.length})
             </option>
-            {track.domains.map((domain) => (
-              <option key={domain.id} value={domain.id}>
-                {domain.code}. {domain.name[locale]} (
-                {domainQuestionCounts.get(domain.id) ?? 0})
-              </option>
-            ))}
+            {track.domains
+              .filter((domain) => (domainQuestionCounts.get(domain.id) ?? 0) > 0)
+              .map((domain) => (
+                <option key={domain.id} value={domain.id}>
+                  {domain.code}. {domain.name[locale]} (
+                  {domainQuestionCounts.get(domain.id) ?? 0})
+                </option>
+              ))}
           </select>
         </div>
 

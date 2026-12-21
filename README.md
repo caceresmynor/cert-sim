@@ -32,12 +32,13 @@ cert-sim/
 │   │       ├── seedQuestions.ts  # 16 verified original questions (2 per domain, accessTier: "free")
 │   │       └── index.ts
 │   ├── engine/
-│   │   └── grading.ts            # Pure deterministic grading & live score summary
+│   │   ├── grading.ts            # Pure deterministic grading & live score summary
+│   │   └── examEngine.ts         # Timed exam sessions, Fisher-Yates shuffle & domain diagnostics
 │   ├── i18n/
 │   │   ├── messages.ts           # Strictly typed ES/EN dictionary (compile-time parity)
 │   │   ├── index.ts              # Defensive localStorage ("cert-sim-lang") + navigator detection
 │   │   └── I18nContext.tsx
-│   ├── components/               # SuiteHeader, ExamBanner, SimulatorView, CoverageView, SuiteFooter
+│   ├── components/               # SuiteHeader, ExamBanner, SimulatorView, ExamModeView, ExamResultsView, CoverageView, SuiteFooter
 │   ├── worker/
 │   │   ├── index.ts              # 100% in-memory Hono Worker (/api/health, zero outbound fetch)
 │   │   └── middleware/
@@ -118,8 +119,9 @@ npm run export:udemy -- --track=terraform-004 --locale=es --out=exports/terrafor
 
 ## Roadmap (Phases 1–4)
 
-- **Phase 1 (`v0.1.0` — Current):** Multi-track anti-hallucination schema, Terraform Associate (004) on Terraform 1.12 (8 domains, 16 verified free questions), bilingual `ES / EN` + per-question official language toggle, Exam Coverage view, Udemy CSV exporter, and Cloudflare Workers deployment baseline.
-- **Phase 2 (`v0.2.0`):** Timed Exam Mode (60 min countdown), mark-for-review workflow, per-domain score diagnostics, printable exam summary, and expanded verified question bank.
+- **Phase 1 (`v0.1.0` — Shipped):** Multi-track anti-hallucination schema, Terraform Associate (004) on Terraform 1.12 (8 domains, 16 verified free questions), bilingual `ES / EN` + per-question official language toggle, Exam Coverage view, Udemy CSV exporter, and Cloudflare Workers deployment baseline.
+- **Phase 2A (`v0.2.0` — Current):** Timed Exam Mode (`60 min` countdown, pause curtain, auto-submit), mark-for-review flags, interactive 4-state question navigator with quick filters, `PASS / FAIL` verdict & 8-domain diagnostic breakdown, filtered post-exam review, and one-click *"Practice missed questions"* flow.
+- **Phase 2B (`v0.2.x`):** Expanded verified Terraform Associate (004) question bank (full-length exam pool).
 - **Phase 3 (`v0.3.0`):** Additional certification tracks (e.g., Kubernetes / Cloud / Security) leveraging the multi-track registry and automated link verification CI.
 - **Phase 4 (`v1.0.0`):** Optional `pro` tier unlock flow utilizing the existing `accessTier: 'free' | 'pro'` schema contract while preserving Zero-PII practice mode.
 
