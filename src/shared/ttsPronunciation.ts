@@ -13,6 +13,7 @@ export interface PronunciationRule {
 export const SPANISH_PHONETIC_GLOSSARY: readonly PronunciationRule[] = [
   // Multi-word / hyphenated / punctuation-bearing terms first
   { pattern: /\bCI\/CD\b/gi, replacement: "ce i, ce de", description: "CI/CD acronym" },
+  { pattern: /\bfor each\b/gi, replacement: "for ích", description: "for each (after snake_case split)" },
   { pattern: /\bwrite-only\b/gi, replacement: "gráit ónli", description: "write-only (before standalone write)" },
 
   // Plural forms before singular forms
@@ -24,6 +25,17 @@ export const SPANISH_PHONETIC_GLOSSARY: readonly PronunciationRule[] = [
   { pattern: /\bbackend\b/gi, replacement: "bákend", description: "backend (singular)" },
   { pattern: /\bworkspaces\b/gi, replacement: "uórkspeises", description: "workspaces (plural)" },
   { pattern: /\bworkspace\b/gi, replacement: "uórkspeis", description: "workspace (singular)" },
+  { pattern: /\bhostnames\b/gi, replacement: "jóstneims", description: "hostnames (plural)" },
+  { pattern: /\bhostname\b/gi, replacement: "jóstneim", description: "hostname (singular)" },
+  { pattern: /\bnamespaces\b/gi, replacement: "néimspeises", description: "namespaces (plural)" },
+  { pattern: /\bnamespace\b/gi, replacement: "néimspeis", description: "namespace (singular)" },
+  { pattern: /\bfiles\b/gi, replacement: "fáils", description: "files (plural)" },
+  { pattern: /\bfile\b/gi, replacement: "fáil", description: "file (singular)" },
+
+  // Brands & platforms
+  { pattern: /\bGitHub\b/gi, replacement: "guítjab", description: "GitHub" },
+  { pattern: /\bgit\b/gi, replacement: "guit", description: "git" },
+  { pattern: /\bCloudflare\b/gi, replacement: "cláudfler", description: "Cloudflare" },
 
   // Cloud service models
   { pattern: /\bSaaS\b/gi, replacement: "sas", description: "SaaS" },
@@ -42,6 +54,7 @@ export const SPANISH_PHONETIC_GLOSSARY: readonly PronunciationRule[] = [
   // Core Terraform workflow & standalone ecosystem terms
   { pattern: /\bwrite\b/gi, replacement: "gráit", description: "write (standalone workflow term)" },
   { pattern: /\bapply\b/gi, replacement: "aplái", description: "apply (standalone workflow term)" },
+  { pattern: /\bvalidate\b/gi, replacement: "válideit", description: "validate (standalone workflow term)" },
   { pattern: /\bstate\b/gi, replacement: "estéit", description: "state (standalone word only)" },
   { pattern: /\bregistry\b/gi, replacement: "réyistri", description: "registry" },
 ];
@@ -60,6 +73,44 @@ const SPANISH_POST_RULES: readonly PronunciationRule[] = [
     description: "Prevent vowel fusion between 'ce ele í' and conjunction 'y'",
   },
 ];
+
+const SPANISH_INSTANCE_FAMILY_MAP: Readonly<Record<string, string>> = {
+  t: "te",
+  m: "eme",
+  c: "ce",
+  r: "erre",
+  i: "i",
+  d: "de",
+  g: "ge",
+  p: "pe",
+};
+
+const SPANISH_INSTANCE_SIZE_MAP: Readonly<Record<string, string>> = {
+  nano: "nano",
+  micro: "máicro",
+  small: "smol",
+  medium: "mídium",
+  large: "larch",
+  xlarge: "equis larch",
+  "2xlarge": "dos equis larch",
+  "4xlarge": "cuatro equis larch",
+};
+
+const EC2_INSTANCE_TYPE_PATTERN =
+  /\b([a-z])(\d[a-z]?)[.-](nano|micro|small|medium|large|xlarge|2xlarge|4xlarge)\b/gi;
+
+function expandSpanishInstanceTypes(text: string): string {
+  return text.replace(
+    EC2_INSTANCE_TYPE_PATTERN,
+    (_match, family: string, generation: string, size: string) => {
+      const spokenFamily =
+        SPANISH_INSTANCE_FAMILY_MAP[family.toLowerCase()] ?? family.toLowerCase();
+      const spokenSize =
+        SPANISH_INSTANCE_SIZE_MAP[size.toLowerCase()] ?? size.toLowerCase();
+      return `${spokenFamily} ${generation} punto ${spokenSize}`;
+    },
+  );
+}
 
 function replaceSnakeCaseUnderscores(text: string): string {
   let result = text;
@@ -95,6 +146,57 @@ function normalizeCliFlags(text: string, locale: Locale): string {
   return normalized;
 }
 
+function normalizeWildcardsAndSlashes(text: string, locale: Locale): string {
+  const orWord = locale === "es" ? "o" : "or";
+  let result = text;
+
+  // Protect CI/CD before general slash replacements
+  const ciCdToken = "__CERT_SIM_CICD__";
+  result = result.replace(/\bCI\/CD\b/gi, ciCdToken);
+
+  // Wildcard expressions
+  if (locale === "es") {
+    result = result.replace(/\*\.auto\.tfvars\b/gi, "archivos punto auto punto T F vars");
+    result = result.replace(/\*\.tfvars\b/gi, "archivos punto T F vars");
+    result = result.replace(/\*\.tf\b/gi, "archivos punto T F");
+    result = result.replace(/\bvar\.\*/gi, "variables var");
+    result = result.replace(/\blocal\.\*/gi, "valores local");
+    result = result.replace(/\bTF_VAR_\*/gi, "TF VAR");
+    result = result.replace(/\*_wo\b/gi, "sufijo wo");
+    result = result.replace(/\[\*\]/g, "expresión splat");
+    result = result.replace(/\brm\s+\*/gi, "rm todo");
+  } else {
+    result = result.replace(/\bvar\.\*/gi, "var references");
+    result = result.replace(/\blocal\.\*/gi, "local references");
+    result = result.replace(/\[\*\]/g, "splat expression");
+  }
+
+  // Strip any remaining standalone asterisks so TTS never reads "asterisco"
+  result = result.replace(/\*/g, "");
+
+  // Slash alternatives (prose pairs and triples)
+  result = result.replace(/\s+\/\s+/g, ` ${orWord} `);
+  result = result.replace(
+    /\b(verdadero|falso|true|false|sí|si|no|crear|actualizar|destruir|creación|actualización|destrucción|lectura|escritura|local|remoto|plan|apply|UI|API|A|B)\/(verdadero|falso|true|false|sí|si|no|crear|actualizar|destruir|creación|actualización|destrucción|lectura|escritura|local|remoto|plan|apply|UI|API|A|B)(?:\/(verdadero|falso|true|false|crear|actualizar|destruir|creación|actualización|destrucción))?\b/gi,
+    (_match, first: string, second: string, third: string | undefined) =>
+      third ? `${first} ${orWord} ${second} ${orWord} ${third}` : `${first} ${orWord} ${second}`,
+  );
+
+  // Relative path prefixes and protocol slashes
+  if (locale === "es") {
+    result = result.replace(/https?:\/\//gi, "https ");
+    result = result.replace(/\.\.\//g, "carpeta superior barra ");
+    result = result.replace(/(^|[\s"'(\[])\.\//g, "$1carpeta local barra ");
+    result = result.replace(/\/(?=[.,;:!?)\]"'\s]|$)/g, "");
+    result = result.replace(/\//g, " barra ");
+  }
+
+  // Restore CI/CD for glossary (es) or literal output (en)
+  result = result.replaceAll(ciCdToken, "CI/CD");
+
+  return result;
+}
+
 function applyRules(text: string, rules: readonly PronunciationRule[]): string {
   let result = text;
   for (const rule of rules) {
@@ -111,13 +213,18 @@ export function normalizeTextForTts(text: string, locale: Locale): string {
   let result = text.replaceAll("`", "");
 
   result = normalizeCliFlags(result, locale);
+  result = normalizeWildcardsAndSlashes(result, locale);
   result = replaceSnakeCaseUnderscores(result);
 
   if (locale === "es") {
+    result = expandSpanishInstanceTypes(result);
     result = applyRules(result, SPANISH_FILE_EXTENSION_RULES);
     result = applyRules(result, SPANISH_PHONETIC_GLOSSARY);
     result = applyRules(result, SPANISH_POST_RULES);
   }
 
-  return result.replace(/\s+/g, " ").trim();
+  return result
+    .replace(/\s+([.,;:!?])(?=\s|$)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 }
