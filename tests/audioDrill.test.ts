@@ -64,7 +64,7 @@ describe("Audio Drill links and manifest generator", () => {
 
     const normalizedEs = normalizeTextForTts(esSample, "es");
     expect(normalizedEs).toContain("depends on");
-    expect(normalizedEs).toContain("for each");
+    expect(normalizedEs).toContain("for ích");
     expect(normalizedEs).toContain("create before destroy");
     expect(normalizedEs).toContain("aws s3 bucket");
     expect(normalizedEs).toContain("auto approve");
@@ -274,5 +274,106 @@ describe("Audio Drill links and manifest generator", () => {
     expect(
       esPrompts.some((t) => t.includes("¿Que comando valida la sintaxis de Terraform?")),
     ).toBe(true);
+  });
+
+  it("uses natural independent intro wording and eliminates raw / and * across the ES Exam 1 manifest", () => {
+    const manifest = buildAudioManifest(terraform004Track, {
+      lang: "both",
+      exam: 1,
+      pauseSeconds: 5,
+      includeCode: false,
+    });
+
+    const esExam = manifest.packs.find(
+      (p) => p.filename === "terraform-004-es-exam-01.mp3",
+    );
+    const enExam = manifest.packs.find(
+      (p) => p.filename === "terraform-004-en-exam-01.mp3",
+    );
+    expect(esExam).toBeDefined();
+    expect(enExam).toBeDefined();
+
+    const esIntro = esExam?.segments[0];
+    const enIntro = enExam?.segments[0];
+    expect(esIntro?.type).toBe("speech");
+    expect(enIntro?.type).toBe("speech");
+    if (esIntro?.type === "speech") {
+      expect(esIntro.text).toContain("Cuestionario de práctica");
+      expect(esIntro.text).toContain("Terraform Associate 004");
+      expect(esIntro.text).toContain("pausa de 5 segundos");
+      expect(esIntro.text).not.toContain("Simulador de audio");
+      expect(esIntro.text).not.toContain("HashiCorp Certified");
+      expect(esIntro.text).not.toContain("recuperación activa");
+    }
+    if (enIntro?.type === "speech") {
+      expect(enIntro.text).toContain("Practice quiz");
+      expect(enIntro.text).toContain("Terraform Associate 004");
+      expect(enIntro.text).toContain("5-second pause");
+      expect(enIntro.text).not.toContain("HashiCorp Certified");
+    }
+
+    // Every ES pack speech segment must contain zero raw "/" and zero raw "*" / "var.*"
+    for (const pack of manifest.packs.filter((p) => p.locale === "es")) {
+      for (const seg of pack.segments) {
+        if (seg.type === "speech") {
+          expect(seg.text).not.toContain("/");
+          expect(seg.text).not.toContain("*");
+          expect(seg.text).not.toContain("var.*");
+        }
+      }
+    }
+  });
+
+  it("expands EC2 instance types, new Spanish glossary terms, wildcards, and slashes cleanly", () => {
+    const sample =
+      "Instancias t3.micro, t3.medium, t3.large y m5.large con for_each y for each. " +
+      "Configura hostname, hostnames, namespace, namespaces, GitHub, git, Cloudflare, file, files y validate. " +
+      "Usa var.*, *.auto.tfvars, *.tfvars, *.tf, [*], Verdadero / Falso, plan/apply, hashicorp/aws y ./modules/vpc.";
+
+    const es = normalizeTextForTts(sample, "es");
+    expect(es).toContain("te 3 punto máicro");
+    expect(es).toContain("te 3 punto mídium");
+    expect(es).toContain("te 3 punto larch");
+    expect(es).toContain("eme 5 punto larch");
+    expect(es).toContain("for ích");
+    expect(es).toContain("jóstneim");
+    expect(es).toContain("jóstneims");
+    expect(es).toContain("néimspeis");
+    expect(es).toContain("néimspeises");
+    expect(es).toContain("guítjab");
+    expect(es).toContain("guit");
+    expect(es).toContain("cláudfler");
+    expect(es).toContain("fáil");
+    expect(es).toContain("fáils");
+    expect(es).toContain("válideit");
+    expect(es).toContain("variables var");
+    expect(es).toContain("archivos punto auto punto T F vars");
+    expect(es).toContain("archivos punto T F vars");
+    expect(es).toContain("archivos punto T F");
+    expect(es).toContain("expresión splat");
+    expect(es).toContain("Verdadero o Falso");
+    expect(es).toContain("plan o aplái");
+    expect(es).toContain("hashicorp barra aws");
+    expect(es).toContain("carpeta local barra modules barra vpc");
+    expect(es).not.toContain("/");
+    expect(es).not.toContain("*");
+
+    // Ensure English output is NOT corrupted by Spanish phonetic rules
+    const en = normalizeTextForTts(
+      "Use t3.micro, hostname, GitHub, namespace, Cloudflare, file, validate, and var.*.",
+      "en",
+    );
+    expect(en).toContain("t3.micro");
+    expect(en).toContain("hostname");
+    expect(en).toContain("GitHub");
+    expect(en).toContain("namespace");
+    expect(en).toContain("Cloudflare");
+    expect(en).toContain("file");
+    expect(en).toContain("validate");
+    expect(en).toContain("var references");
+    expect(en).not.toContain("máicro");
+    expect(en).not.toContain("guítjab");
+    expect(en).not.toContain("cláudfler");
+    expect(en).not.toContain("válideit");
   });
 });

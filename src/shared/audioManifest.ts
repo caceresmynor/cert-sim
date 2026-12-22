@@ -135,17 +135,30 @@ function buildQuestionSegments(
   ];
 }
 
+function formatCertificationNameForSpeech(
+  track: CertificationTrack,
+  locale: Locale,
+): string {
+  const vendorEscaped = track.vendor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const withoutVendorPrefix = track.title[locale]
+    .replace(new RegExp(`^${vendorEscaped}\\s+Certified:?\\s*`, "i"), "")
+    .replace(/^[A-Za-z0-9\s.-]+\s+Certified:?\s*/i, "");
+  return withoutVendorPrefix.replace(/\((\d+)\)/g, "$1").replace(/\s+/g, " ").trim();
+}
+
 function buildPackIntroSegment(
   track: CertificationTrack,
   locale: Locale,
-  questionCount: number,
   scopeLabel: string,
+  pauseSeconds: number,
 ): AudioSegment {
+  const certName = formatCertificationNameForSpeech(track, locale);
+
   if (locale === "es") {
     return {
       type: "speech",
       text: normalizeTextForTts(
-        `Simulador de audio ${track.title.es}. ${scopeLabel}. ${questionCount} preguntas de recuperación activa.`,
+        `Cuestionario de práctica para la certificación ${certName}. ${scopeLabel}. Escucharás cada pregunta, seguida de una pausa de ${pauseSeconds} segundos para responder.`,
         locale,
       ),
     };
@@ -154,7 +167,7 @@ function buildPackIntroSegment(
   return {
     type: "speech",
     text: normalizeTextForTts(
-      `Audio drill for ${track.title.en}. ${scopeLabel}. ${questionCount} active recall questions.`,
+      `Practice quiz for the ${certName} certification. ${scopeLabel}. You will hear each question followed by a ${pauseSeconds}-second pause to answer.`,
       locale,
     ),
   };
@@ -207,8 +220,8 @@ export function buildAudioManifest(
         buildPackIntroSegment(
           track,
           locale,
-          domainQuestions.length,
           domainScopeLabel,
+          pauseSeconds,
         ),
         { type: "silence", seconds: BETWEEN_QUESTIONS_PAUSE_SECONDS },
       ];
@@ -258,8 +271,8 @@ export function buildAudioManifest(
         buildPackIntroSegment(
           track,
           locale,
-          examQuestions.length,
           examScopeLabel,
+          pauseSeconds,
         ),
         { type: "silence", seconds: BETWEEN_QUESTIONS_PAUSE_SECONDS },
       ];
