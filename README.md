@@ -148,12 +148,22 @@ npm run export:audio-manifest -- --track=terraform-004 --lang=both --exam=1 --pa
 - **Phase 2A (`v0.2.0` — Shipped):** Timed Exam Mode (`60 min` countdown, pause curtain, auto-submit), mark-for-review flags, interactive 4-state question navigator with quick filters, `PASS / FAIL` verdict & 8-domain diagnostic breakdown, filtered post-exam review, and one-click *"Practice missed questions"* flow.
 - **Phase 2B (`v0.3.0` — Shipped):** Automated Spanish editorial linter in `verify:bank`, modular per-domain question architecture (`questions/domain1..8.ts`), polished seed explanations, and expanded verified bank of **40 Terraform Associate (004) questions (5 per domain)** with 100% HTTP `200 OK` official docs verification.
 - **Phase 3 (`v0.4.0` — Shipped):** Explicit domain question-count labels, safe `<InlineCodeText>` rendering without raw backticks, defensive Zero-PII `localStorage` persistence for active exam sessions, and dual-engine pure `ES` / `EN` **Audio Drill MP3** generation & UI download links via GitHub Releases (`audio-latest`).
-- **Phase 4 (`v0.5.0` — Current):** Multi-exam-set architecture (`examSet: 1 | 2 | 3`), deterministic anti-duplicate detector in `verify:bank`, **Exam 1 complete with 60 verified questions** across all 8 domains (53/53 HTTP `200 OK` official doc URLs), default Fisher-Yates randomization + Shuffle/Sequential toggle in Practice mode, Exam Set selector in Exam mode, and incremental `--exam` support for Audio Drill MP3s (`exam-01.mp3`) and Udemy CSV exports.
+- **Phase 4 (`v0.5.0` — Shipped):** Multi-exam-set architecture (`examSet: 1 | 2 | 3`), deterministic anti-duplicate detector in `verify:bank`, **Exam 1 complete with 60 verified questions** across all 8 domains (53/53 HTTP `200 OK` official doc URLs), default Fisher-Yates randomization + Shuffle/Sequential toggle in Practice mode, Exam Set selector in Exam mode, and incremental `--exam` support for Audio Drill MP3s (`exam-01.mp3`) and Udemy CSV exports.
+- **Stable Release (`v1.0.0` — Current):** Complete Exam 1 (60 verified questions), Exam Mode with combined **status + domain review filter** (plus clickable domain diagnostic rows with smooth scroll and quick filter reset), centralized suite navigation (`src/config/suiteLinks.ts`), and bilingual Audio Drill MP3 packs published to `audio-latest`.
+
+---
+
+## Suite
+
+`cert-sim` is part of the Cloudflare Workers engineering tools suite:
+
+- **[Mynor Cáceres · Hub](https://caceresmynor-hub.caceresmynor.workers.dev/)** — Portfolio and suite index
+- **[header-lens](https://header-lens.caceresmynor.workers.dev/)** — HTTP security headers analyzer
+- **[ci-lens](https://ci-lens.caceresmynor.workers.dev/)** — CI/CD workflow diagnostics
+- **[cert-sim](https://github.com/caceresmynor/cert-sim)** — Source repository
 
 ---
 
 ## Disclaimer
 
 `cert-sim` is an independent practice simulator and is not affiliated with, endorsed by, or sponsored by HashiCorp or any other certification vendor.
-
-Part of the Cloudflare Workers engineering tools suite alongside [header-lens](https://header-lens.caceresmynor.workers.dev) and [ci-lens](https://ci-lens.caceresmynor.workers.dev).

@@ -9,13 +9,18 @@ import {
   Target,
   XCircle,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { formatTimer, type ExamReport } from "../engine/examEngine.ts";
+import { useMemo, useRef, useState } from "react";
+import {
+  computeReviewStatusCounts,
+  filterExamReviewResults,
+  formatTimer,
+  type ExamReport,
+  type ReviewStatusFilter,
+} from "../engine/examEngine.ts";
+import { formatQuestionCount } from "../i18n/index.ts";
 import { useI18n } from "../i18n/I18nContext.tsx";
 import type { CertificationTrack, Locale } from "../shared/trackSchema.ts";
 import { InlineCodeText } from "./InlineCodeText.tsx";
-
-type ReviewFilter = "all" | "incorrect" | "flagged" | "correct";
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 
@@ -37,46 +42,48 @@ export function ExamResultsView({
   onNewAttempt,
 }: ExamResultsViewProps) {
   const { locale, messages } = useI18n();
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
+  const [reviewFilter, setReviewFilter] = useState<ReviewStatusFilter>("all");
+  const [selectedDomainId, setSelectedDomainId] = useState<string>("all");
+  const reviewSectionRef = useRef<HTMLElement | null>(null);
 
-  const filterCounts = useMemo(() => {
-    let incorrect = 0;
-    let flagged = 0;
-    let correct = 0;
+  const filterCounts = useMemo(
+    () => computeReviewStatusCounts(report.questionResults, selectedDomainId),
+    [report.questionResults, selectedDomainId],
+  );
+
+  const filteredResults = useMemo(
+    () =>
+      filterExamReviewResults(
+        report.questionResults,
+        reviewFilter,
+        selectedDomainId,
+      ),
+    [report.questionResults, reviewFilter, selectedDomainId],
+  );
+
+  const handleDomainRowClick = (domainId: string) => {
+    setSelectedDomainId(domainId);
+    reviewSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const handleClearFilters = () => {
+    setReviewFilter("all");
+    setSelectedDomainId("all");
+  };
+
+  const domainQuestionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
     for (const item of report.questionResults) {
-      if (item.grade.isCorrect) {
-        correct += 1;
-      } else {
-        incorrect += 1;
-      }
-      if (item.isFlagged) {
-        flagged += 1;
-      }
+      counts.set(
+        item.question.domainId,
+        (counts.get(item.question.domainId) ?? 0) + 1,
+      );
     }
-    return {
-      all: report.questionResults.length,
-      incorrect,
-      flagged,
-      correct,
-    };
+    return counts;
   }, [report.questionResults]);
-
-  const filteredResults = useMemo(() => {
-    return report.questionResults
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => {
-        switch (reviewFilter) {
-          case "incorrect":
-            return !entry.grade.isCorrect;
-          case "flagged":
-            return entry.isFlagged;
-          case "correct":
-            return entry.grade.isCorrect;
-          case "all":
-            return true;
-        }
-      });
-  }, [report.questionResults, reviewFilter]);
 
   const showOfficialLangButton = locale !== track.officialExamLanguage;
 
@@ -190,17 +197,33 @@ export function ExamResultsView({
 
       {/* 8-Domain Diagnostic Breakdown */}
       <section className="print-surface rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
-        <h3 className="print-text-primary text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-          {messages.examDomainBreakdownHeading}
-        </h3>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <h3 className="print-text-primary text-sm font-semibold text-[var(--text-primary)] sm:text-base">
+            {messages.examDomainBreakdownHeading}
+          </h3>
+          <p className="no-print text-[11px] text-[var(--text-muted)]">
+            {messages.examDomainBreakdownHint}
+          </p>
+        </div>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-2">
           {report.domainBreakdown.map((item) => {
             const domain = track.domains.find((d) => d.id === item.domainId);
             const domainName = domain ? domain.name[locale] : item.domainId;
+            const isSelected = selectedDomainId === item.domainId;
 
             return (
-              <div key={item.domainId} className="space-y-1.5">
+              <button
+                key={item.domainId}
+                type="button"
+                onClick={() => handleDomainRowClick(item.domainId)}
+                aria-pressed={isSelected}
+                className={`block w-full space-y-1.5 rounded-lg border p-2.5 text-left transition-colors ${
+                  isSelected
+                    ? "border-[var(--accent-info)]/60 bg-[var(--accent-info)]/5"
+                    : "border-transparent hover:border-[var(--border-hover)] hover:bg-[var(--bg-elevated)]/60"
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="min-w-0 font-medium text-[var(--text-primary)]">
                     <span className="mr-1.5 font-mono text-[var(--accent-info)]">
@@ -237,20 +260,25 @@ export function ExamResultsView({
                     style={{ width: `${item.percent}%` }}
                   />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       </section>
 
       {/* Detailed Question Review */}
-      <section className="space-y-3">
+      <section ref={reviewSectionRef} className="scroll-mt-16 space-y-3">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">
-            {messages.examReviewHeading}
-          </h3>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)] sm:text-base">
+              {messages.examReviewHeading}
+            </h3>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              ({filteredResults.length}/{report.questionResults.length})
+            </span>
+          </div>
 
-          <div className="no-print flex flex-wrap gap-1.5">
+          <div className="no-print flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: "all", label: `${messages.examReviewFilterAll} (${filterCounts.all})` },
@@ -285,9 +313,57 @@ export function ExamResultsView({
           </div>
         </div>
 
+        <div className="no-print flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-[var(--text-secondary)] sm:max-w-md">
+            <span className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              {messages.domainFilterLabel}
+            </span>
+            <select
+              id="exam-review-domain-filter"
+              value={selectedDomainId}
+              onChange={(event) => setSelectedDomainId(event.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-info)] focus:outline-none"
+            >
+              <option value="all">
+                {messages.domainFilterAll} ·{" "}
+                {formatQuestionCount(report.questionResults.length, locale)}
+              </option>
+              {track.domains.map((domain) => {
+                const count = domainQuestionCounts.get(domain.id) ?? 0;
+                return (
+                  <option key={domain.id} value={domain.id}>
+                    {domain.code}. {domain.name[locale]} ·{" "}
+                    {formatQuestionCount(count, locale)}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
+          {(reviewFilter !== "all" || selectedDomainId !== "all") && (
+            <button
+              type="button"
+              id="exam-review-clear-filters"
+              onClick={handleClearFilters}
+              className="self-start rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] sm:self-auto"
+            >
+              {messages.examReviewClearFilters}
+            </button>
+          )}
+        </div>
+
         {filteredResults.length === 0 ? (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center font-mono text-xs text-[var(--text-muted)]">
-            {messages.examReviewEmpty}
+          <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-center">
+            <p className="font-mono text-xs text-[var(--text-muted)]">
+              {messages.examReviewEmpty}
+            </p>
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="no-print inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+            >
+              {messages.examReviewClearFilters}
+            </button>
           </div>
         ) : (
           <div className="space-y-3.5">

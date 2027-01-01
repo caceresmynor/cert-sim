@@ -3,7 +3,9 @@ import {
   buildPracticeQuestionOrder,
   computeExamProgress,
   computeExamReport,
+  computeReviewStatusCounts,
   createExamSession,
+  filterExamReviewResults,
   formatTimer,
   getAvailableExamSets,
   gradeQuestion,
@@ -288,5 +290,104 @@ describe("Timed Exam Engine (examEngine.ts)", () => {
     expect(formatTimer(599)).toBe("09:59");
     expect(formatTimer(0)).toBe("00:00");
     expect(formatTimer(-15)).toBe("00:00");
+  });
+
+  it("filters exam review results by combined status and domain and computes domain-scoped counts", () => {
+    const answers: Record<string, readonly string[]> = {};
+    const flags: Record<string, boolean> = {};
+
+    const domain1Id = terraform004Track.domains[0]?.id ?? "";
+    const domain5Id = terraform004Track.domains[4]?.id ?? "";
+    expect(domain1Id).toBeTruthy();
+    expect(domain5Id).toBeTruthy();
+    const domain1Questions = terraform004Track.questions.filter(
+      (q) => q.domainId === domain1Id,
+    );
+    const domain5Questions = terraform004Track.questions.filter(
+      (q) => q.domainId === domain5Id,
+    );
+
+    expect(domain1Questions.length).toBeGreaterThanOrEqual(2);
+    expect(domain5Questions.length).toBeGreaterThanOrEqual(2);
+
+    for (const q of terraform004Track.questions) {
+      answers[q.id] = [...q.correctOptionIds];
+    }
+
+    // Mark 2 questions in Domain 5 as incorrect and 1 of them as flagged
+    const d5q0 = domain5Questions[0];
+    const d5q1 = domain5Questions[1];
+    if (d5q0 && d5q1) {
+      const wrong0 = d5q0.options.find(
+        (opt) => !d5q0.correctOptionIds.includes(opt.id),
+      );
+      const wrong1 = d5q1.options.find(
+        (opt) => !d5q1.correctOptionIds.includes(opt.id),
+      );
+      answers[d5q0.id] = wrong0 ? [wrong0.id] : [];
+      answers[d5q1.id] = wrong1 ? [wrong1.id] : [];
+      flags[d5q0.id] = true;
+    }
+
+    const report = computeExamReport(
+      terraform004Track,
+      terraform004Track.questions,
+      answers,
+      flags,
+      600,
+    );
+
+    // Combined counts scoped to Domain 5
+    const d5Counts = computeReviewStatusCounts(report.questionResults, domain5Id);
+    expect(d5Counts).toEqual({
+      all: domain5Questions.length,
+      incorrect: 2,
+      flagged: 1,
+      correct: domain5Questions.length - 2,
+    });
+
+    // Global counts
+    const allCounts = computeReviewStatusCounts(report.questionResults, "all");
+    expect(allCounts).toEqual({
+      all: 60,
+      incorrect: 2,
+      flagged: 1,
+      correct: 58,
+    });
+
+    // Combined filter: incorrect in Domain 5 -> exactly 2 results preserving original index
+    const d5Incorrect = filterExamReviewResults(
+      report.questionResults,
+      "incorrect",
+      domain5Id,
+    );
+    expect(d5Incorrect).toHaveLength(2);
+    expect(d5Incorrect.every((item) => item.entry.question.domainId === domain5Id)).toBe(true);
+    expect(d5Incorrect.every((item) => !item.entry.grade.isCorrect)).toBe(true);
+
+    // Combined filter: flagged in Domain 5 -> exactly 1 result
+    const d5Flagged = filterExamReviewResults(
+      report.questionResults,
+      "flagged",
+      domain5Id,
+    );
+    expect(d5Flagged).toHaveLength(1);
+    expect(d5Flagged[0]?.entry.question.id).toBe(d5q0?.id);
+
+    // Combined filter returning empty: incorrect in Domain 1 -> 0 results
+    const d1Incorrect = filterExamReviewResults(
+      report.questionResults,
+      "incorrect",
+      domain1Id,
+    );
+    expect(d1Incorrect).toHaveLength(0);
+
+    // Combined filter: correct in Domain 5 -> total - 2
+    const d5Correct = filterExamReviewResults(
+      report.questionResults,
+      "correct",
+      domain5Id,
+    );
+    expect(d5Correct).toHaveLength(domain5Questions.length - 2);
   });
 });

@@ -102,6 +102,7 @@ export interface Messages {
   readonly examAvgPerQuestionLabel: string;
   readonly examSecondsUnit: string;
   readonly examDomainBreakdownHeading: string;
+  readonly examDomainBreakdownHint: string;
   readonly examDomainFocusBadge: string;
   readonly examDomainPassBadge: string;
   readonly examReviewHeading: string;
@@ -110,6 +111,7 @@ export interface Messages {
   readonly examReviewFilterFlagged: string;
   readonly examReviewFilterCorrect: string;
   readonly examReviewEmpty: string;
+  readonly examReviewClearFilters: string;
   readonly examReviewYourAnswer: string;
   readonly examReviewCorrectAnswer: string;
   readonly examReviewNoAnswer: string;
@@ -140,12 +142,13 @@ export interface Messages {
   readonly footerDisclaimer: string;
   readonly footerRepoLabel: string;
   readonly footerSisterToolsLabel: string;
+  readonly footerHubLabel: string;
 }
 
 export const MESSAGES: Readonly<Record<Locale, Messages>> = {
   es: {
     documentTitle: "cert-sim — Simulador de Exámenes de Certificación",
-    appVersion: "v0.5.0",
+    appVersion: "v1.0.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -245,6 +248,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examAvgPerQuestionLabel: "Promedio / pregunta",
     examSecondsUnit: "s",
     examDomainBreakdownHeading: "Diagnóstico por dominio oficial",
+    examDomainBreakdownHint: "Haz clic en un dominio para filtrar la revisión detallada.",
     examDomainFocusBadge: "Reforzar",
     examDomainPassBadge: "Aprobado",
     examReviewHeading: "Revisión detallada de preguntas",
@@ -253,6 +257,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examReviewFilterFlagged: "Marcadas",
     examReviewFilterCorrect: "Correctas",
     examReviewEmpty: "No hay preguntas que coincidan con este filtro.",
+    examReviewClearFilters: "Limpiar filtros",
     examReviewYourAnswer: "Tu respuesta",
     examReviewCorrectAnswer: "Respuesta correcta",
     examReviewNoAnswer: "Sin responder",
@@ -283,10 +288,11 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
       "Simulador independiente de práctica. No afiliado, respaldado ni patrocinado por HashiCorp ni por los proveedores listados.",
     footerRepoLabel: "Repositorio",
     footerSisterToolsLabel: "Suite",
+    footerHubLabel: "Mynor Cáceres · Hub",
   },
   en: {
     documentTitle: "cert-sim — Certification Exam Simulator",
-    appVersion: "v0.5.0",
+    appVersion: "v1.0.0",
     apiStatusOk: "API ok",
     apiStatusChecking: "API ...",
     apiStatusOffline: "API offline",
@@ -386,6 +392,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examAvgPerQuestionLabel: "Avg / question",
     examSecondsUnit: "s",
     examDomainBreakdownHeading: "Official domain breakdown",
+    examDomainBreakdownHint: "Click a domain row to filter the detailed review.",
     examDomainFocusBadge: "Focus area",
     examDomainPassBadge: "Passed",
     examReviewHeading: "Detailed question review",
@@ -394,6 +401,7 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
     examReviewFilterFlagged: "Flagged",
     examReviewFilterCorrect: "Correct",
     examReviewEmpty: "No questions match this filter.",
+    examReviewClearFilters: "Clear filters",
     examReviewYourAnswer: "Your answer",
     examReviewCorrectAnswer: "Correct answer",
     examReviewNoAnswer: "Unanswered",
@@ -424,5 +432,6 @@ export const MESSAGES: Readonly<Record<Locale, Messages>> = {
       "Independent practice simulator. Not affiliated with, endorsed by, or sponsored by HashiCorp or any listed vendors.",
     footerRepoLabel: "Repository",
     footerSisterToolsLabel: "Suite",
+    footerHubLabel: "Mynor Cáceres · Hub",
   },
 };

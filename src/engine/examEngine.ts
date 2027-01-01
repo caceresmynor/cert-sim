@@ -306,3 +306,72 @@ export function formatTimer(totalSeconds: number): string {
   const seconds = clamped % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
+
+export type ReviewStatusFilter = "all" | "incorrect" | "flagged" | "correct";
+
+export interface IndexedExamReview {
+  readonly entry: ExamQuestionReview;
+  readonly index: number;
+}
+
+export interface ReviewFilterCounts {
+  readonly all: number;
+  readonly incorrect: number;
+  readonly flagged: number;
+  readonly correct: number;
+}
+
+export function computeReviewStatusCounts(
+  results: readonly ExamQuestionReview[],
+  domainId: string,
+): ReviewFilterCounts {
+  const domainScoped =
+    domainId === "all"
+      ? results
+      : results.filter((item) => item.question.domainId === domainId);
+
+  let incorrect = 0;
+  let flagged = 0;
+  let correct = 0;
+  for (const item of domainScoped) {
+    if (item.grade.isCorrect) {
+      correct += 1;
+    } else {
+      incorrect += 1;
+    }
+    if (item.isFlagged) {
+      flagged += 1;
+    }
+  }
+
+  return {
+    all: domainScoped.length,
+    incorrect,
+    flagged,
+    correct,
+  };
+}
+
+export function filterExamReviewResults(
+  results: readonly ExamQuestionReview[],
+  statusFilter: ReviewStatusFilter,
+  domainId: string,
+): readonly IndexedExamReview[] {
+  return results
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => {
+      if (domainId !== "all" && entry.question.domainId !== domainId) {
+        return false;
+      }
+      switch (statusFilter) {
+        case "incorrect":
+          return !entry.grade.isCorrect;
+        case "flagged":
+          return entry.isFlagged;
+        case "correct":
+          return entry.grade.isCorrect;
+        case "all":
+          return true;
+      }
+    });
+}
